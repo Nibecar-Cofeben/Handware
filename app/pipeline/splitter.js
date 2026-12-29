@@ -78,9 +78,9 @@
     _splitBoxByPeaks(mask, labels, fullW, box, peakXs, refH) {
       if (peakXs.length < 2) return [box];
       const sorted = [...peakXs].sort((a, b) => a - b);
-      // Filtrar picos demasiado cercanos (< 0.34 * refH)
+      // Filtrar picos demasiado cercanos (< 0.28 * refH)
       const filtered = [sorted[0]];
-      const minGap = Math.max(7, refH * 0.34);
+      const minGap = Math.max(6, refH * 0.28);
       for (let i = 1; i < sorted.length; i++) {
         if (sorted[i] - filtered[filtered.length - 1] >= minGap) filtered.push(sorted[i]);
       }
@@ -101,7 +101,7 @@
       }
       if (maxCol < 1) return [box];
 
-      const minSegW = Math.max(4, Math.floor(refH * 0.20));
+      const minSegW = Math.max(4, Math.floor(refH * 0.18));
       const cuts = [0];
       for (let i = 0; i + 1 < filtered.length; i++) {
         const mid = (filtered[i] + filtered[i + 1]) * 0.5 - box.x;
@@ -118,8 +118,8 @@
             bestX = x;
           }
         }
-        // Exigir valle claro y profundo de tinta (no partir M/W/A serif anchas como MIS en amigos ni logos huecos SUBE!)
-        const maxRatio = bw >= refH * 1.32 ? 0.50 : 0.40;
+        // Etapa 4 verifica cada propuesta de corte (protegiendo M/W/Ñ/H/A limpias), por lo que permitimos valles más someros
+        const maxRatio = bw >= refH * 1.32 ? 0.84 : 0.74;
         if (bestInk <= maxCol * maxRatio && bestX > cuts[cuts.length - 1] + minSegW - 1 && bestX < bw - minSegW + 1) {
           cuts.push(bestX);
         }
@@ -254,7 +254,7 @@
             labels: sObj.labels,
             charH: Math.max(10, ln.medH),
             totalArea,
-            hasWide: ln.boxes.some((b) => b.w >= ln.medH * 1.12),
+            hasWide: ln.boxes.some((b) => b.w >= ln.medH * 0.88),
             peaks: [],
             affSamples: null,
           });
@@ -266,10 +266,11 @@
       // 2. Empaquetar solo renglones reales (sin polvo!) priorizando mayor área de tinta
       const realLines = allLines.filter((ln) => ln.boxes.length >= 2 && ln.medH >= 11 && ln.totalArea >= 120);
       const wantStage3 = realLines
-        .filter((ln) => ln.hasWide || realLines.length <= 20)
-        .sort((a, b) => b.totalArea - a.totalArea);
+        .filter((ln) => ln.hasWide || realLines.length <= 36)
+        .sort((a, b) => (b.hasWide ? 1 : 0) - (a.hasWide ? 1 : 0) || b.totalArea - a.totalArea);
+      const targetCharH = realLines.length >= 14 ? 30 : TARGET_CHAR_H;
       const strips = [];
-      const MAX_SHEETS = 7;
+      const MAX_SHEETS = 10;
 
       for (const ln of wantStage3) {
         const padX = Math.max(6, Math.round(ln.charH * 0.22));
@@ -281,7 +282,7 @@
         ln.rx = rx; ln.ry = ry; ln.rw = rw; ln.rh = rh;
         ln.bgCss = medianBgCss(workRgba, srcW, rx, ry, rw, rh, ln.pol);
 
-        let scale = TARGET_CHAR_H / Math.max(12, ln.charH);
+        let scale = targetCharH / Math.max(12, ln.charH);
         scale = Math.max(0.28, Math.min(2.0, scale));
         if (rh * scale > 96) scale = 96 / rh;
         if (rh * scale < 40) scale = Math.min(2.2, 40 / rh);
@@ -426,27 +427,49 @@
         }
       }
 
-      // 4. Partir solo cajas anchas/pegadas usando picos de Etapa 3 y normalizar a 96×96 exactos
+      // 4. Emitir cajas originales y proponer cortes de Etapa 3 para que Etapa 4 los verifique (cero cortes ciegos!)
       const allBoxes = [];
       const allGlyphs = [];
-      let splitCount = 0;
+      let proposalCount = 0;
 
       for (let li = 0; li < allLines.length; li++) {
         const ln = allLines[li];
         const resolved = [];
         for (const box of ln.boxes) {
-          if (box.w >= ln.charH * 1.12 && ln.peaks.length >= 2) {
+          let stage3Proposal = null;
+          if (box.w >= ln.charH * 0.88 && ln.peaks.length >= 2) {
             const inner = ln.peaks
-              .filter((p) => p.c >= 0.44 && p.x >= box.x + 3 && p.x <= box.x + box.w - 3 && p.y >= box.y - 3 && p.y <= box.y + box.h + 3)
+              .filter((p) => p.c >= 0.36 && p.x >= box.x + 2 && p.x <= box.x + box.w - 2 && p.y >= box.y - 3 && p.y <= box.y + box.h + 3)
               .map((p) => p.x);
             if (inner.length >= 2) {
               const parts = this._splitBoxByPeaks(ln.ink, ln.labels, srcW, box, inner, ln.charH);
-              if (parts.length > 1) splitCount++;
-              for (const pb of parts) resolved.push(pb);
-              continue;
+              if (parts.length > 1) {
+                const partItems = [];
+                for (const pb of parts) {
+                  const pArr = engine.normalizeComponentTo64(ln.ink, ln.labels, srcW, pb, gSize, 14);
+                  if (!pArr) continue;
+                  partItems.push({
+                    box: {
+                      ...pb,
+                      regionId: li,
+                      polarity: ln.pol,
+                      detReg: 0.9,
+                      detCtr: 0.78,
+                      affAfter: -1,
+                      fromSplitter: true,
+                      stage3Processed: Boolean(ln.stage3Run),
+                    },
+                    arr: pArr,
+                  });
+                }
+                if (partItems.length >= 2) {
+                  stage3Proposal = partItems;
+                  proposalCount++;
+                }
+              }
             }
           }
-          resolved.push(box);
+          resolved.push({ ...box, lineCharH: ln.charH, _stage3Proposal: stage3Proposal });
         }
 
         resolved.sort((a, b) => a.x - b.x);
@@ -495,6 +518,65 @@
         }
       }
 
+      // 4.4. Rescate local RGB de picos fuertes de Etapa 3 sin caja CC (ej. letras borradas por resaltador/renglón/sombra)
+      if (allLines.length > 0 && stage2Res && stage2Res.rawMaps) {
+        const { reg: s2Reg, hmW: s2W, hmH: s2H, sx: s2Sx, sy: s2Sy } = stage2Res.rawMaps;
+        let rescuedPeakCnt = 0;
+        const MAX_PEAK_RESCUES = 16;
+        for (const ln of allLines) {
+          if (!ln.stage3Run || !ln.peaks || ln.peaks.length === 0) continue;
+          if (rescuedPeakCnt >= MAX_PEAK_RESCUES) break;
+          const distThr = Math.max(8, ln.charH * 0.32);
+          for (const pk of ln.peaks) {
+            if (rescuedPeakCnt >= MAX_PEAK_RESCUES) break;
+            if (pk.c < 0.56) continue;
+            // Verificar que ningún centro/caja existente cubra este pico
+            let covered = false;
+            for (let bi = 0; bi < allBoxes.length; bi++) {
+              const b = allBoxes[bi];
+              if (pk.x >= b.x - 4 && pk.x <= b.x + b.w + 4 && pk.y >= b.y - 4 && pk.y <= b.y + b.h + 4) {
+                covered = true;
+                break;
+              }
+              const bcx = b.x + b.w * 0.5, bcy = b.y + b.h * 0.5;
+              if (Math.hypot(pk.x - bcx, pk.y - bcy) <= distThr) {
+                covered = true;
+                break;
+              }
+            }
+            if (covered) continue;
+            const hx = Math.max(0, Math.min(s2W - 1, Math.round(pk.x / s2Sx)));
+            const hy = Math.max(0, Math.min(s2H - 1, Math.round(pk.y / s2Sy)));
+            if (s2Reg[hy * s2W + hx] < 0.55) continue;
+            const rw = Math.max(12, Math.round(ln.charH * 0.92));
+            const rh = Math.max(14, Math.round(ln.charH * 1.28));
+            const bx = Math.max(0, Math.round(pk.x - rw * 0.5));
+            const by = Math.max(0, Math.round(pk.y - rh * 0.5));
+            const bw = Math.min(srcW - bx, rw);
+            const bh = Math.min(srcH - by, rh);
+            if (bw < 10 || bh < 12) continue;
+            const ex = engine.extractLocalBoxGlyph(workRgba, srcW, srcH, { x: bx, y: by, w: bw, h: bh }, ln.ink, gSize, 14);
+            if (!ex) continue;
+            const tb = {
+              ...ex.tightBox,
+              area: Math.round(ex.tightBox.w * ex.tightBox.h * 0.35),
+              regionId: 800,
+              polarity: ln.pol,
+              detReg: s2Reg[hy * s2W + hx],
+              detCtr: pk.c,
+              affAfter: -1,
+              usedLocalRgb: ex.usedLocalRgb,
+              fromSplitter: true,
+              fromPeakRescue: true,
+              stage3Processed: true,
+            };
+            allBoxes.push(tb);
+            allGlyphs.push(ex.arr);
+            rescuedPeakCnt++;
+          }
+        }
+      }
+
       // 4.5. Rescate puro v2 de titulos gigantes partidos por renglones (ej. HISTORIA en 09, sin duplicar letras ya extraidas!)
       const boxInterMinRatio = (a, b) => {
         const ix0 = Math.max(a.x, b.x), iy0 = Math.max(a.y, b.y);
@@ -504,18 +586,39 @@
         return inter / Math.max(1, Math.min(a.w * a.h, b.w * b.h));
       };
 
-      if (regions.length <= 6) {
-        const giantRegs = regions.filter((r) => r.h >= Math.max(150, (domSeg.medianH || 28) * 2.5));
+      const isSparseForGiant = regions.length <= 8 && (!stage2Res || stage2Res.discardedPct >= 75);
+      if (isSparseForGiant) {
+        const giantRegs = regions
+          .filter((r) => r.h >= Math.max(140, (domSeg.medianH || 28) * 2.3) && r.w >= r.h * 1.35)
+          .sort((a, b) => b.h - a.h)
+          .slice(0, 2);
         for (const gr of giantRegs) {
-          // Solo rescatar si esta region gigante NO tiene ya cobertura normal de letras altas (evita duplicar LA GUERRA / EL HOMBRE!)
+          // Verificar cobertura por huecos horizontales: solo saltear si >=80% ancho cubierto, >=4 cajas altas Y sin hueco >=0.42*gr.h
+          const tallSpans = [];
           let tallCovW = 0;
+          let tallCount = 0;
           for (const b of allBoxes) {
             const bcx = b.x + b.w * 0.5, bcy = b.y + b.h * 0.5;
-            if (bcx >= gr.x && bcx <= gr.x + gr.w && bcy >= gr.y && bcy <= gr.y + gr.h && b.h >= gr.h * 0.42) {
+            if (bcx >= gr.x && bcx <= gr.x + gr.w && bcy >= gr.y && bcy <= gr.y + gr.h && b.h >= gr.h * 0.48 && b.w >= gr.h * 0.16) {
+              tallSpans.push([Math.max(gr.x, b.x), Math.min(gr.x + gr.w, b.x + b.w)]);
               tallCovW += b.w;
+              tallCount++;
             }
           }
-          if (tallCovW >= gr.w * 0.38) continue;
+          tallSpans.sort((a, b) => a[0] - b[0]);
+          let maxGapW = gr.w;
+          if (tallSpans.length > 0) {
+            maxGapW = tallSpans[0][0] - gr.x;
+            let curEnd = tallSpans[0][1];
+            for (let si = 1; si < tallSpans.length; si++) {
+              if (tallSpans[si][0] > curEnd) {
+                maxGapW = Math.max(maxGapW, tallSpans[si][0] - curEnd);
+              }
+              if (tallSpans[si][1] > curEnd) curEnd = tallSpans[si][1];
+            }
+            maxGapW = Math.max(maxGapW, gr.x + gr.w - curEnd);
+          }
+          if (tallCovW >= gr.w * 0.80 && tallCount >= 4 && maxGapW < gr.h * 0.42) continue;
 
           const gw = Math.max(32, Math.round(gr.w));
           const gh = Math.max(32, Math.round(gr.h));
@@ -528,12 +631,59 @@
           const gc = document.createElement("canvas");
           gc.width = scW;
           gc.height = scH;
+          const effMask = segByPol.get(gr.polarity || "dark")?.ink || domSeg.ink;
           const gctx = gc.getContext("2d", { willReadFrequently: true });
-          gctx.fillStyle = medianBgCss(workRgba, srcW, gr.x, gr.y, gw, gh, gr.polarity || "dark");
-          gctx.fillRect(0, 0, scW, scH);
-          gctx.imageSmoothingEnabled = true;
-          gctx.imageSmoothingQuality = "high";
-          gctx.drawImage(workCanvas, gr.x, gr.y, gw, gh, 8, 8, dw, dh);
+          let usedCleanMask = false;
+          if ((gr.polarity || "dark") === "dark" && gScale < 0.55) {
+            let maskInkCnt = 0;
+            const gy1 = Math.min(srcH, gr.y + gh);
+            const gx1 = Math.min(srcW, gr.x + gw);
+            for (let y = Math.max(0, gr.y); y < gy1; y++) {
+              const ro = y * srcW;
+              for (let x = Math.max(0, gr.x); x < gx1; x++) {
+                if (effMask[ro + x] > 20) maskInkCnt++;
+              }
+            }
+            if (maskInkCnt >= 120) {
+              usedCleanMask = true;
+              gctx.fillStyle = "rgb(235,235,235)";
+              gctx.fillRect(0, 0, scW, scH);
+              const gImg = gctx.getImageData(0, 0, scW, scH);
+              const gd = gImg.data;
+              for (let dy = 0; dy < dh; dy++) {
+                const sy0 = Math.max(0, Math.floor(gr.y + dy / gScale) - 1);
+                const sy1 = Math.min(srcH - 1, Math.ceil(gr.y + (dy + 1) / gScale) + 1);
+                for (let dx = 0; dx < dw; dx++) {
+                  const sx0 = Math.max(0, Math.floor(gr.x + dx / gScale) - 1);
+                  const sx1 = Math.min(srcW - 1, Math.ceil(gr.x + (dx + 1) / gScale) + 1);
+                  let maxInk = 0;
+                  for (let sy = sy0; sy <= sy1; sy++) {
+                    const ro = sy * srcW;
+                    for (let sx = sx0; sx <= sx1; sx++) {
+                      const mv = effMask[ro + sx];
+                      if (mv > maxInk) maxInk = mv;
+                    }
+                  }
+                  if (maxInk > 12) {
+                    const v = Math.max(18, Math.round(235 - maxInk * 0.85));
+                    const p = ((8 + dy) * scW + (8 + dx)) * 4;
+                    gd[p] = v;
+                    gd[p + 1] = v;
+                    gd[p + 2] = v;
+                    gd[p + 3] = 255;
+                  }
+                }
+              }
+              gctx.putImageData(gImg, 0, 0);
+            }
+          }
+          if (!usedCleanMask) {
+            gctx.fillStyle = medianBgCss(workRgba, srcW, gr.x, gr.y, gw, gh, gr.polarity || "dark");
+            gctx.fillRect(0, 0, scW, scH);
+            gctx.imageSmoothingEnabled = true;
+            gctx.imageSmoothingQuality = "high";
+            gctx.drawImage(workCanvas, gr.x, gr.y, gw, gh, 8, 8, dw, dh);
+          }
 
           const gRgba = gctx.getImageData(0, 0, scW, scH).data;
           const gp = scW * scH;
@@ -555,7 +705,7 @@
             const ro = y * gW;
             for (let x = 4; x < gW - 4; x++) {
               const cv = gCtr[ro + x];
-              if (cv < 0.36 || gReg[ro + x] < 0.25) continue;
+              if (cv < 0.28 || gReg[ro + x] < 0.20) continue;
               let isM = true;
               for (let dy = -1; dy <= 1 && isM; dy++) {
                 for (let dx = -1; dx <= 1; dx++) {
@@ -567,26 +717,16 @@
             }
           }
           rawP.sort((a, b) => b.c - a.c);
-          const xMinGap = Math.max(4, (dh * 0.5) * 0.26);
+          const xMinGap = Math.max(3, (dh * 0.5) * 0.19);
           const gPeaks = [];
           for (const pk of rawP) {
             if (!gPeaks.some((ex) => Math.abs(pk.hx - ex.hx) < xMinGap)) gPeaks.push(pk);
           }
           if (gPeaks.length < 2) continue;
 
-          // Reemplazar solo fragmentos chicos dentro de esta region gigante
-          for (let idx = allBoxes.length - 1; idx >= 0; idx--) {
-            const b = allBoxes[idx];
-            const bcx = b.x + b.w * 0.5, bcy = b.y + b.h * 0.5;
-            if (bcx >= gr.x && bcx <= gr.x + gw && bcy >= gr.y && bcy <= gr.y + gh && b.h < gh * 0.42) {
-              allBoxes.splice(idx, 1);
-              allGlyphs.splice(idx, 1);
-            }
-          }
-
           gPeaks.sort((a, b) => a.hx - b.hx);
           const halfW = Math.round(gh * 0.30);
-          const effMask = segByPol.get(gr.polarity || "dark")?.ink || domSeg.ink;
+          const rescuedHere = [];
           for (let pi = 0; pi < gPeaks.length; pi++) {
             const wx = gr.x + (gPeaks[pi].hx * 2 - 8) / gScale;
             const prevMid = pi > 0 ? gr.x + ((gPeaks[pi - 1].hx + gPeaks[pi].hx) - 8) / gScale : wx - halfW;
@@ -597,6 +737,34 @@
             if (bw < 10) continue;
             const ex = engine.extractLocalBoxGlyph(workRgba, srcW, srcH, { x: bx0, y: gr.y, w: bw, h: gh }, effMask, gSize, 14);
             if (!ex) continue;
+            // Engrosado 3x3 suave en glifos gigantes muy finos (ej. HISTORIA 323->96px)
+            let gArr = ex.arr;
+            if (ex.tightBox.h >= 150 && gArr.length === gSize * gSize) {
+              let sumA = 0;
+              for (let k = 0; k < gArr.length; k++) sumA += gArr[k];
+              if (sumA / gArr.length < 0.085) {
+                const thick = new Float32Array(gArr.length);
+                for (let y = 0; y < gSize; y++) {
+                  for (let x = 0; x < gSize; x++) {
+                    let maxNbr = 0;
+                    for (let dy = -1; dy <= 1; dy++) {
+                      const ny = y + dy;
+                      if (ny < 0 || ny >= gSize) continue;
+                      const ro = ny * gSize;
+                      for (let dx = -1; dx <= 1; dx++) {
+                        const nx = x + dx;
+                        if (nx < 0 || nx >= gSize) continue;
+                        const nv = gArr[ro + nx];
+                        if (nv > maxNbr) maxNbr = nv;
+                      }
+                    }
+                    const ci = y * gSize + x;
+                    thick[ci] = Math.max(gArr[ci], maxNbr * 0.88);
+                  }
+                }
+                gArr = thick;
+              }
+            }
             const candBox = {
               ...ex.tightBox,
               area: Math.round(ex.tightBox.w * ex.tightBox.h * 0.35),
@@ -609,9 +777,25 @@
               fromSplitter: true,
               stage3Processed: true,
             };
-            if (allBoxes.some((eb) => boxInterMinRatio(candBox, eb) >= 0.45)) continue;
-            allBoxes.push(candBox);
-            allGlyphs.push(ex.arr);
+            // Omitir si solapa con una caja alta ya existente (preserva LA GUERRA sin duplicados)
+            if (allBoxes.some((eb) => eb.h >= gh * 0.48 && boxInterMinRatio(candBox, eb) >= 0.35)) continue;
+            if (rescuedHere.some((rh) => boxInterMinRatio(candBox, rh.box) >= 0.45)) continue;
+            rescuedHere.push({ box: candBox, arr: gArr });
+          }
+
+          if (rescuedHere.length > 0) {
+            // Eliminar solo fragmentos chicos que efectivamente solapen con alguna caja gigante rescatada
+            for (let idx = allBoxes.length - 1; idx >= 0; idx--) {
+              const b = allBoxes[idx];
+              if (b.h < gh * 0.48 && rescuedHere.some((rh) => boxInterMinRatio(b, rh.box) >= 0.25)) {
+                allBoxes.splice(idx, 1);
+                allGlyphs.splice(idx, 1);
+              }
+            }
+            for (const rh of rescuedHere) {
+              allBoxes.push(rh.box);
+              allGlyphs.push(rh.arr);
+            }
           }
         }
       }
@@ -662,6 +846,20 @@
         }
       }
 
+      // Recolectar propuestas de corte Etapa 3 sobrevivientes tras NMS global
+      const splitProposals = [];
+      for (let bi = 0; bi < allBoxes.length; bi++) {
+        const b = allBoxes[bi];
+        if (b._stage3Proposal && b._stage3Proposal.length >= 2) {
+          splitProposals.push({
+            boxIdx: bi,
+            lineCharH: b.lineCharH || b.h,
+            parts: b._stage3Proposal,
+          });
+        }
+        delete b._stage3Proposal;
+      }
+
       // 5. Vistas previas compactas: Etapa 3 + mascara binarizada limpia (filtrada por regiones Etapa 2)
       const pvScale = Math.min(1.0, 720 / Math.max(srcW, srcH));
       const pvW = Math.max(16, Math.round(srcW * pvScale));
@@ -708,12 +906,13 @@
       return {
         boxes: allBoxes,
         glyphs: allGlyphs,
+        splitProposals,
         fullInk: domSeg.ink,
         fullLabels: domSeg.labels,
         segByPol,
         sheetCount: sheets.length,
         stripCount: wantStage3.length,
-        splitCount,
+        splitCount: proposalCount,
         previewDataUrl: pc.toDataURL("image/jpeg", 0.82),
         binaryDataUrl: bc.toDataURL("image/png"),
         elapsedMs: Math.round(performance.now() - t0),

@@ -16,7 +16,7 @@
  */
 (() => {
   const SIGLAS_STORAGE_KEY = "handware_siglas_v1";
-  const MODEL_VER = "v11";
+  const MODEL_VER = "v12";
 
   function normalizeWord(str) {
     return String(str || "")
@@ -112,6 +112,9 @@
     ctx.translate(c.width * 0.5, c.height * 0.5);
     ctx.rotate((k * Math.PI) / 2);
     ctx.drawImage(srcCanvas, -srcCanvas.width * 0.5, -srcCanvas.height * 0.5);
+    if (k === 2 && srcCanvas._rotMeta) {
+      c._rotMeta = { ...srcCanvas._rotMeta, rad: srcCanvas._rotMeta.rad + Math.PI };
+    }
     return c;
   }
 
@@ -371,6 +374,66 @@
       this.esSorted = [...this.esDict].sort();
       this.enSorted = [...this.enDict].sort();
 
+      // Índice SymSpell 1-delete sobre palabras core frecuentes (Fase 3: rescate fuzzy 1-edit y fusión de fragmentos)
+      this.extraEsSet = new Set(extraEs);
+      const buildDel1 = (freqObj, extraWords = []) => {
+        const map = new Map();
+        const addWord = (w, f) => {
+          if (!w || w.length < 4 || f < 0.15) return;
+          for (let i = 0; i < w.length; i++) {
+            const key = w.slice(0, i) + w.slice(i + 1);
+            let bucket = map.get(key);
+            if (!bucket) {
+              map.set(key, [{ w, f }]);
+              continue;
+            }
+            const exIdx = bucket.findIndex((it) => it.w === w);
+            if (exIdx >= 0) {
+              if (f > bucket[exIdx].f) {
+                bucket[exIdx].f = f;
+                bucket.sort((a, b) => b.f - a.f);
+              }
+              continue;
+            }
+            if (bucket.length < 2) {
+              bucket.push({ w, f });
+              bucket.sort((a, b) => b.f - a.f);
+            } else if (f > bucket[1].f) {
+              bucket[1] = { w, f };
+              bucket.sort((a, b) => b.f - a.f);
+            }
+          }
+        };
+        for (const [w, f] of Object.entries(freqObj || {})) addWord(w, Number(f) || 0);
+        for (const w of extraWords) addWord(w, Math.max(Number(freqObj?.[w]) || 0, 0.65));
+        return map;
+      };
+      this.coreDel1Es = buildDel1(this.freqBonus.es, extraEs);
+      this.coreDel1En = buildDel1(this.freqBonus.en, []);
+
+      // Índice de palabras core largas (>= 7 letras) agrupadas por longitud para rescate 2-edit estricto
+      const buildLongCore = (freqObj, extraWords = []) => {
+        const byLen = new Map();
+        const seen = new Set();
+        const addWord = (w, f) => {
+          if (!w || w.length < 7 || f < 0.48 || seen.has(w)) return;
+          seen.add(w);
+          const L = w.length;
+          let list = byLen.get(L);
+          if (!list) {
+            list = [];
+            byLen.set(L, list);
+          }
+          list.push({ w, f });
+        };
+        for (const [w, f] of Object.entries(freqObj || {})) addWord(w, Number(f) || 0);
+        for (const w of extraWords) addWord(w, Math.max(Number(freqObj?.[w]) || 0, 0.65));
+        for (const list of byLen.values()) list.sort((a, b) => b.f - a.f);
+        return byLen;
+      };
+      this.longCoreEs = buildLongCore(this.freqBonus.es, extraEs);
+      this.longCoreEn = buildLongCore(this.freqBonus.en, []);
+
       this.ready = true;
       const v2AllReady = Boolean(this.orientStage?.ready && this.regionStage?.ready && this.splitterStage?.ready);
       const modeTag = v2AllReady ? `v2 · 5 etapas · ${this.glyphSize}px` : `${this.glyphSize}px`;
@@ -423,6 +486,72 @@
         cur = l;
       }
       return out;
+    }
+
+    /**
+     * Búsqueda difusa acotada (Levenshtein <= maxEd) sobre el Trie virtual ordenado (650k ES / 46k EN).
+     * Poda por mínimo de fila DP, presupuesto máximo de nodos y primera letra en edit=2 (<1 ms por token).
+     */
+    _trieFuzzySearch(arr, raw, maxEd, opts = {}) {
+      if (!arr || !arr.length || !raw) return null;
+      const M = raw.length;
+      if (M < 4 || M > 19) return null;
+      const freqTbl = opts.freqTbl || {};
+      const langAdj = opts.langAdj || 0;
+      const firstOkSet = opts.firstOkSet || null;
+      const minLen = opts.minLen ?? Math.max(4, M - maxEd);
+      const maxLen = opts.maxLen ?? M + maxEd;
+      const nodeBudget = opts.nodeBudget ?? 2400;
+      const rawCodes = new Uint16Array(M);
+      for (let i = 0; i < M; i++) rawCodes[i] = raw.charCodeAt(i);
+
+      let visited = 0;
+      let best = null;
+      const initRow = new Int16Array(M + 1);
+      for (let j = 0; j <= M; j++) initRow[j] = j;
+
+      const dfs = (lo, hi, depth, prevRow, buf) => {
+        if (visited >= nodeBudget || depth >= maxLen) return;
+        const children = this._trieChildren(arr, lo, hi, depth);
+        for (let ci = 0; ci < children.length; ci++) {
+          if (visited >= nodeBudget) return;
+          const [cc, lo2, hi2] = children[ci];
+          if (depth === 0 && maxEd >= 2 && firstOkSet && !firstOkSet.has(String.fromCharCode(cc))) continue;
+          visited++;
+          const curRow = new Int16Array(M + 1);
+          curRow[0] = depth + 1;
+          let rowMin = curRow[0];
+          for (let j = 1; j <= M; j++) {
+            const cost = cc === rawCodes[j - 1] ? 0 : 1;
+            const d = Math.min(prevRow[j] + 1, curRow[j - 1] + 1, prevRow[j - 1] + cost);
+            curRow[j] = d;
+            if (d < rowMin) rowMin = d;
+          }
+          if (rowMin > maxEd) continue;
+          const nextW = buf + String.fromCharCode(cc);
+          const nextLen = depth + 1;
+          const isWord = arr[lo2].length === nextLen;
+          if (isWord && nextLen >= minLen) {
+            const ed = curRow[M];
+            if (ed > 0 && ed <= maxEd) {
+              const okEd2 = ed < 2 || (nextLen >= 8 && ed / nextLen <= 0.22);
+              if (okEd2) {
+                const f = freqTbl[nextW] || 0;
+                const sc = -ed * 2.5 + (f || 0.08) * 1.4 - Math.abs(nextLen - M) * 0.25 + langAdj;
+                if (!best || sc > best.sc) {
+                  best = { w: nextW, f: f || 0.25, ed, sc };
+                }
+              }
+            }
+          }
+          if (nextLen < maxLen && hi2 - lo2 > (isWord ? 1 : 0)) {
+            dfs(lo2, hi2, nextLen, curRow, nextW);
+          }
+        }
+      };
+
+      dfs(0, arr.length, 0, initRow, "");
+      return best;
     }
 
     /**
@@ -550,12 +679,12 @@
         const r = rgba[p];
         const g = rgba[p + 1];
         const b = rgba[p + 2];
-        // Solo resaltar/suprimir resaltador neón BRILLANTE (g>=135, r>=85): nunca corta trazos verde oscuro
-        if (g > b + 14 && g > r + 4 && g >= 135 && r >= 85) {
+        // Resaltador verde neón y amarillo genuino: levantar fondo sin tocar papel cálido en sombra ni tinta oscura/roja/azul
+        if (g > b + 18 && g > r + 8 && g >= 115 && r >= 65) {
           const chrom = Math.min(g - b, (g - r) * 1.5);
           const lifted = g + 0.22 * chrom;
           gray[i] = lifted > 255 ? 255 : lifted;
-        } else if (r > b + 24 && g > b + 24 && g >= 135) {
+        } else if (r > b + 34 && g > b + 32 && g >= 145) {
           gray[i] = r > g ? r : g;
         } else {
           gray[i] = 0.12 * r + 0.78 * g + 0.10 * b;
@@ -564,7 +693,7 @@
       return gray;
     }
 
-    extractInkMask(gray, w, h, thresholdC = 9, polarity = "dark", removeLines = true, rgba = null, fastMode = false, isPilot = false, rotMeta = null) {
+    extractInkMask(gray, w, h, thresholdC = 9, polarity = "dark", removeLines = true, rgba = null, fastMode = false, isPilot = false, rotMeta = null, softInsideRegions = false) {
       const n = w * h;
       const minDim = Math.min(w, h);
       const isLight = polarity === "light";
@@ -634,7 +763,7 @@
             // Nunca enmascarar tinta rojiza/bordó/marrón sobre papel claro (bm>=162) ni amarillo brillante ("PRO")
             const isBrightYellow = r >= 175 && g >= 160 && b <= 95 && Math.abs(r - g) <= 32;
             if (!isBrightYellow && bm < 162 && r > g + 12 && g > b + 18 && r - b > 38 && r < 218) continue;
-            if (!isBrightYellow && bm < warmCut && r > g + 10 && g > b + 10) continue;
+            if (!isBrightYellow && bm < warmCut && r > g + 14 && g > b + 14 && r - b > 32) continue;
           }
           const g = gray[i];
           const dMed = bm - g;
@@ -2531,7 +2660,7 @@
         return { boxes: [], medianH: 0, ink, labels, w, h };
       }
 
-      const noSpiral = trimBorders ? this.filterSpiralCoils(raw, w, h) : raw;
+      const noSpiral = trimBorders && !edgeSafe ? this.filterSpiralCoils(raw, w, h) : raw;
       if (noSpiral.length === 0) {
         return { boxes: [], medianH: 0, ink, labels, w, h };
       }
@@ -2600,8 +2729,15 @@
             }
           }
           if (cSpans.length >= 8) {
+            // Verificar si hay múltiples fustes verticales (ej. fila de F/T/H unidas por sus barras superiores en hoja 22!)
+            let tallCols = 0;
+            const tallThr = Math.max(14, prelimH * 0.62);
+            for (let ci = 0; ci < cSpans.length; ci++) {
+              if (cSpans[ci] >= tallThr) tallCols++;
+            }
+            const hasManyVerticalStems = b.h >= prelimH * 0.68 && tallCols >= 4 && (tallCols / cSpans.length) >= 0.14;
             // Renglón inclinado residual: >=75% de columnas tienen espesor vertical <= 6px
-            if (b.h < prelimH * 1.40 && thinCols / cSpans.length >= 0.75) {
+            if (!hasManyVerticalStems && b.h < prelimH * 1.40 && thinCols / cSpans.length >= 0.75) {
               continue;
             }
             cSpans.sort((a, c) => a - c);
@@ -2610,6 +2746,7 @@
             const p75CS = cSpans[Math.floor(cSpans.length * 0.75)];
             const medCF = cFills[cFills.length >> 1];
             const isThinHBar =
+              !hasManyVerticalStems &&
               b.w > Math.max(prelimH * 5.5, w * 0.25) &&
               p75CS <= Math.max(12, prelimH * 0.30) &&
               medCS <= Math.max(9, prelimH * 0.24);
@@ -2934,7 +3071,8 @@
           const tailStart = line.items.length - tailCount;
           const last = line.items[line.items.length - 1];
           const hRat = Math.max(b.h, line.medH) / Math.max(1, Math.min(b.h, line.medH));
-          if (hRat > 2.35) continue;
+          const sameGiantReg = b.regionId >= 900 && last.regionId === b.regionId;
+          if (hRat > (sameGiantReg ? 3.4 : 2.35)) continue;
 
           let predCy = last.y + last.h * 0.5;
           if (tailCount >= 2) {
@@ -2942,7 +3080,7 @@
             const dxTail = (last.x + last.w * 0.5) - (firstTail.x + firstTail.w * 0.5);
             if (dxTail > line.medH * 0.8) {
               const dyTail = (last.y + last.h * 0.5) - (firstTail.y + firstTail.h * 0.5);
-              const slope = Math.max(-0.14, Math.min(0.14, dyTail / dxTail));
+              const slope = Math.max(-0.16, Math.min(0.16, dyTail / dxTail));
               const stepX = Math.min(line.medH * 5.0, Math.max(0, (b.x + b.w * 0.5) - (last.x + last.w * 0.5)));
               predCy += slope * stepX;
             }
@@ -2981,6 +3119,67 @@
         return head.reduce((s, it) => s + it.y + it.h * 0.5, 0) / head.length;
       };
       rawLines.sort((a, b) => lineAnchorY(a) - lineAnchorY(b));
+
+      // Costura colineal de renglones partidos por inclinación residual o curvatura (ej. 01, 02, 16, 20)
+      if (rawLines.length >= 2) {
+        const lineEndSlope = (ln) => {
+          const k = Math.min(4, ln.items.length);
+          if (k < 2) return 0;
+          const a = ln.items[ln.items.length - k];
+          const b = ln.items[ln.items.length - 1];
+          const dx = (b.x + b.w * 0.5) - (a.x + a.w * 0.5);
+          if (dx <= ln.medH * 0.7) return 0;
+          const dy = (b.y + b.h * 0.5) - (a.y + a.h * 0.5);
+          return Math.max(-0.14, Math.min(0.14, dy / dx));
+        };
+        let mergedAny = true;
+        let passes = 0;
+        while (mergedAny && passes < 3) {
+          mergedAny = false;
+          passes++;
+          for (let i = 0; i < rawLines.length; i++) {
+            const A = rawLines[i];
+            if (!A) continue;
+            const aLast = A.items[A.items.length - 1];
+            const aEndX = aLast.x + aLast.w;
+            const aEndCx = aLast.x + aLast.w * 0.5;
+            const aEndCy = aLast.y + aLast.h * 0.5;
+            const slopeA = lineEndSlope(A);
+            let bestJ = -1;
+            let bestGap = Infinity;
+            for (let j = 0; j < rawLines.length; j++) {
+              if (i === j || !rawLines[j]) continue;
+              const B = rawLines[j];
+              const hRat = Math.max(A.medH, B.medH) / Math.max(1, Math.min(A.medH, B.medH));
+              if (hRat > 1.65) continue;
+              const bFirst = B.items[0];
+              const gapX = bFirst.x - aEndX;
+              const refH = Math.max(A.medH, B.medH);
+              if (gapX < -refH * 0.15 || gapX > refH * 2.5) continue;
+              const bStartCx = bFirst.x + bFirst.w * 0.5;
+              const bStartCy = bFirst.y + bFirst.h * 0.5;
+              const predCy = aEndCy + slopeA * (bStartCx - aEndCx);
+              if (Math.abs(bStartCy - predCy) <= refH * 0.48 && gapX < bestGap) {
+                bestGap = gapX;
+                bestJ = j;
+              }
+            }
+            if (bestJ >= 0) {
+              const B = rawLines[bestJ];
+              A.items.push(...B.items);
+              A.items.sort((u, v) => u.x - v.x);
+              A.hs.push(...B.hs);
+              A.medH = medianOf(A.hs);
+              rawLines[bestJ] = null;
+              mergedAny = true;
+            }
+          }
+          const kept = rawLines.filter(Boolean);
+          rawLines.length = 0;
+          rawLines.push(...kept);
+        }
+        rawLines.sort((a, b) => lineAnchorY(a) - lineAnchorY(b));
+      }
 
       const normSmallGaps = [];
       const normAllGaps = [];
@@ -3093,14 +3292,30 @@
 
       const isTripleJunk = norm.length === 3 && norm[0] === norm[1] && norm[1] === norm[2];
 
-      if (!isTripleJunk && (langMode === "es" || langMode === "both") && this.esDict.has(norm)) {
-        sources.push("ES");
-        const f = this.freqBonus.es?.[norm];
-        if (f !== undefined) {
-          isCore = true;
-          freq = Math.max(freq, f);
-        } else {
-          freq = Math.max(freq, norm.length <= 3 ? 0.0 : 0.10);
+      if (!isTripleJunk && (langMode === "es" || langMode === "both")) {
+        const esDirect = this.esDict.has(norm);
+        const esEnclitic =
+          !esDirect &&
+          norm.length >= 6 &&
+          norm.endsWith("se") &&
+          this.esDict.has(norm.slice(0, -2)) &&
+          /(ar|er|ir)$/.test(norm.slice(0, -2));
+        if (esDirect || esEnclitic) {
+          sources.push("ES");
+          if (esDirect) {
+            const f = this.freqBonus.es?.[norm];
+            if (f !== undefined) {
+              isCore = true;
+              freq = Math.max(freq, f);
+            } else {
+              freq = Math.max(freq, norm.length <= 3 ? 0.0 : 0.10);
+            }
+          } else {
+            const base = norm.slice(0, -2);
+            const bf = Math.max(0.25, (this.freqBonus.es?.[base] || 0.25) * 0.85);
+            isCore = this.freqBonus.es?.[base] !== undefined;
+            freq = Math.max(freq, bf);
+          }
         }
       }
       if (!isTripleJunk && (langMode === "en" || langMode === "both") && this.enDict.has(norm)) {
@@ -4016,8 +4231,9 @@
         dictSpecs.push({ arr: this.enSorted, lang: "en" });
       }
 
-      // Huecos normalizados y costos suaves de unión/espacio (guiados también por affinity del Modelo 1!)
+      // Huecos normalizados y costos suaves de unión/espacio (guiados también por affinity de Etapa 3 / Modelo 1!)
       const gaps = new Float32Array(N);
+      const affs = new Float32Array(N).fill(-1);
       const prefJoinCost = new Float64Array(N + 1);
       const barrierIdx = new Uint8Array(N);
       const MAX_JOIN_GAP = 1.32;
@@ -4034,8 +4250,9 @@
         } else if (g > 0.42) {
           jc = (g - 0.42) * 1.45;
         }
-        if (det && !barrierIdx[i]) {
+        if (!barrierIdx[i]) {
           const aff = this.sampleDetectorAffinity(det, lineItems[i - 1].box, lineItems[i].box);
+          affs[i] = aff;
           if (aff >= 0.48 && g < 0.95) jc *= 0.45;
           else if (aff >= 0 && aff <= 0.14 && g >= 0.30) jc += 0.55;
         }
@@ -4080,6 +4297,8 @@
 
       const oneCharOkEs = new Set(["a", "y", "o", "e"]);
       const oneCharOkEn = new Set(["a", "i"]);
+      const realStopsEs = new Set(["a","y","o","e","el","la","de","en","un","no","se","su","lo","al","es","si","ni","me","te","le","ya","ha","va","tu","mi","ti"]);
+      const realStopsEn = new Set(["a","i","of","to","in","is","it","on","at","by","or","as","an","be","we","he","no","so","up","if","do","my","go","us"]);
       const MAX_WLEN = 19;
       const TRIE_BEAM = 24;
       const WILD_PEN = -3.70;
@@ -4162,8 +4381,15 @@
                     }
                     bgSum += this.getBigramLogProb(w[wLen - 1].toUpperCase(), "$", langMode, wLen);
                     const joinPen = prefJoinCost[start + wLen] - prefJoinCost[start + 1];
-                    const score = vis2 + bigramWeight * bgSum + bonus + longCoherence + lAdj - joinPen - rareGapPen;
                     const endPos = start + wLen;
+                    // Penalizar partir palabras largas en fragmentos de 1-2 letras no-stopword con huecos apretados
+                    const stopPen =
+                      wLen <= 2 &&
+                      !(lang === "es" ? realStopsEs : realStopsEn).has(w) &&
+                      ((start > 0 && gaps[start] < 0.34) || (endPos < N && gaps[endPos] < 0.34))
+                        ? 0.95
+                        : 0;
+                    const score = vis2 + bigramWeight * bgSum + bonus + longCoherence + lAdj - joinPen - rareGapPen - stopPen;
                     const prevBest = edgeMap.get(endPos);
                     if (!prevBest || score > prevBest.score) {
                       edgeMap.set(endPos, { word: w.toUpperCase(), score, isCore, wild: wild2, wLen });
@@ -4236,16 +4462,19 @@
           }
           if (hasBarrier) continue;
 
-          // Transición suave de espacio entre palabras (penaliza fuerte cortar en huecos apretados <0.25*refH, bonifica en espacios amplios)
+          // Transición suave de espacio entre palabras (penaliza fuerte cortar en huecos apretados <0.26*refH y alta afinidad Etapa 3!)
           let splitPen = 0;
           if (start > 0) {
             const g = gaps[start];
             let gapBonus;
-            if (g <= 0.12) gapBonus = -0.35;
-            else if (g <= 0.28) gapBonus = -0.35 + ((g - 0.12) / 0.16) * 0.55;
-            else if (g <= 0.65) gapBonus = 0.20 + ((g - 0.28) / 0.37) * 1.35;
-            else gapBonus = Math.min(2.30, 1.55 + (g - 0.65) * 1.40);
-            splitPen = 1.52 - gapBonus;
+            if (g <= 0.12) gapBonus = -0.60;
+            else if (g <= 0.26) gapBonus = -0.60 + ((g - 0.12) / 0.14) * 0.72;
+            else if (g <= 0.65) gapBonus = 0.12 + ((g - 0.26) / 0.39) * 1.43;
+            else gapBonus = Math.min(2.35, 1.55 + (g - 0.65) * 1.40);
+            splitPen = 1.55 - gapBonus;
+            const aff = affs[start];
+            if (aff >= 0.55 && g < 0.30) splitPen += 0.85;
+            else if (aff >= 0 && aff <= 0.12 && g >= 0.28) splitPen = Math.max(0.15, splitPen - 0.45);
           }
 
           // 1. Arista léxica del Trie virtual
@@ -4278,10 +4507,12 @@
             }
           }
 
-          // 3. Arista raw de respaldo (conserva nombres propios/OOV, etiquetas A/B/C/D y hojas de letras aisladas como 22)
+          // 3. Arista raw de respaldo (conserva nombres propios/OOV, etiquetas A/B/C/D y palabras largas compactas antes del rescate fuzzy)
           if (subLen <= 14) {
             let rawWideGap = false;
+            let maxIntGapRaw = 0;
             for (let k = start + 1; k < end; k++) {
+              if (gaps[k] > maxIntGapRaw) maxIntGapRaw = gaps[k];
               if (gaps[k] > 0.55) { rawWideGap = true; break; }
             }
             if (!rawWideGap) {
@@ -4293,15 +4524,17 @@
                 const isIsolated = (start === 0 || gaps[start] >= 0.45) && (end === N || gaps[end] >= 0.45);
                 rawPen = isIsolated ? 0.65 : 1.75;
               } else {
-                // Si la palabra OOV/nombre propio tiene letras visualmente nítidas (ej. NICO, WALDO, HALEBIAN, SUBE),
-                // no castigarla con -1.45 para evitar que el diccionario la rompa en palabras raras!
                 let simSumR = 0, minProbR = 1.0;
                 for (let k = start; k < end; k++) {
                   simSumR += bestCharSims[k];
                   if (top1Probs[k] < minProbR) minProbR = top1Probs[k];
                 }
                 const meanSimR = simSumR / subLen;
-                rawPen = meanSimR >= 0.75 && minProbR >= 0.68 ? 0.60 : 1.45;
+                if (subLen >= 5 && maxIntGapRaw <= 0.26) {
+                  rawPen = meanSimR >= 0.72 ? 0.55 : 0.80;
+                } else {
+                  rawPen = meanSimR >= 0.75 && minProbR >= 0.68 ? 0.60 : 1.45;
+                }
               }
               const candSc = prev.sc + rawVis + rawBg - rawPen - joinPen - splitPen;
               if (!best || candSc > best.sc) {
@@ -4365,6 +4598,470 @@
         out.push({ items: subItems, dec });
       }
       return out;
+    }
+
+    /**
+     * Fase 3 — Fusión post-Viterbi de fragmentos partidos (ej. G BER ANTES -> GOBERNANTES,
+     * TERRI TO R ES -> TERRITORIALES) + rescate fuzzy 1-edit (1 letra faltante o 1 débil sobrante)
+     * exclusivamente sobre palabras core frecuentes (nunca toca palabras core confirmadas!).
+     */
+    _refineLineFuzzyAndMerge(linePlans, lh, decOpts, rejectedBoxes) {
+      if (!linePlans || linePlans.length === 0) return linePlans;
+      const langMode = decOpts?.langMode ?? "es";
+      const langPrior = decOpts?.langPrior ?? null;
+      const useEs = langMode === "es" || langMode === "both";
+      const useEn = langMode === "en" || langMode === "both";
+      const realStopsEs = new Set(["a","y","o","e","el","la","de","en","un","no","se","su","lo","al","es","si","ni","me","te","le","ya","ha","va","tu","mi","ti"]);
+      const realStopsEn = new Set(["a","i","of","to","in","is","it","on","at","by","or","as","an","be","we","he","no","so","up","if","do","my","go","us"]);
+      const realStops = new Set([...(useEs ? realStopsEs : []), ...(useEn ? realStopsEn : [])]);
+
+      const lookupDel1 = (strLower) => {
+        let best = null;
+        let bestScore = -1;
+        const check = (map, lang) => {
+          if (!map) return;
+          const bucket = map.get(strLower);
+          if (!bucket) return;
+          const adj = langPrior && langMode === "both" ? (langPrior[lang] || 0) * 0.12 : 0;
+          for (const it of bucket) {
+            const sc = it.f + adj;
+            if (sc > bestScore) {
+              bestScore = sc;
+              best = { w: it.w, f: it.f, lang };
+            }
+          }
+        };
+        if (useEs) check(this.coreDel1Es, "es");
+        if (useEn) check(this.coreDel1En, "en");
+        return best;
+      };
+
+      const lookupCoreExact = (strLower) => {
+        let best = null;
+        if (useEs && this.esDict.has(strLower)) {
+          const f = Math.max(Number(this.freqBonus?.es?.[strLower]) || 0, this.extraEsSet?.has(strLower) ? 0.65 : 0);
+          if (f >= 0.40) best = { w: strLower, f, lang: "es" };
+        }
+        if (useEn && this.enDict.has(strLower)) {
+          const f = Number(this.freqBonus?.en?.[strLower]) || 0;
+          if (f >= 0.40 && (!best || f > best.f)) best = { w: strLower, f, lang: "en" };
+        }
+        return best;
+      };
+
+      const makeFuzzyDec = (origDec, wordUpper, lang, f, items) => {
+        const wNode = {
+          word: wordUpper,
+          visualScore: origDec?.winner?.visualScore ?? -6,
+          transScore: origDec?.winner?.transScore ?? -6,
+          freqBonus: 2.1 + 0.85 * f,
+          rawFreq: f,
+          sources: [lang.toUpperCase()],
+          isConfirmed: true,
+          isCore: true,
+          score: (origDec?.winner?.score ?? -8) + 0.5,
+          path: new Array(items.length).fill(0),
+        };
+        const prevConf = origDec?.confirmed || [];
+        const prevBeam = origDec?.beamAll || [];
+        return {
+          winner: wNode,
+          confirmed: [wNode, ...prevConf.filter((c) => c.word !== wordUpper)].slice(0, 15),
+          raw: origDec?.raw || [wNode],
+          beamAll: [wNode, ...prevBeam.filter((c) => c.word !== wordUpper)].slice(0, 16),
+          tree: origDec?.tree || null,
+        };
+      };
+
+      const DIGIT_TO_LETTER = { "4": "a", "0": "o", "1": "i", "5": "s", "8": "b", "3": "e", "6": "g" };
+      const normalizeCharForAlpha = (ch, allowDigMap) => {
+        if (!ch) return "";
+        const low = ch.toLowerCase();
+        if (allowDigMap && DIGIT_TO_LETTER[low]) return DIGIT_TO_LETTER[low];
+        return low;
+      };
+      const isPredomAlpha = (items) => {
+        let letters = 0;
+        for (const it of items) {
+          const c = it.pred.topK?.[0]?.char || "";
+          if (c && !isDigitChar(c)) letters++;
+        }
+        return letters >= 2 && letters < items.length;
+      };
+      const fastDecOpts = { ...decOpts, beamWidth: 28, skipTree: true };
+
+      const findDel1Match = (items, minLen, minFreq5, minFreqLong, maxSubPos) => {
+        const L = items.length;
+        if (L < Math.max(3, minLen - 1)) return null;
+        const allowDigMap = isPredomAlpha(items);
+        const top1Chars = [];
+        let simSum = 0;
+        let allDig = true;
+        const subCands = [];
+        for (let idx = 0; idx < L; idx++) {
+          const pred = items[idx].pred;
+          const tk = pred.alphaTopK?.length ? pred.alphaTopK : pred.topK;
+          const rawC0 = (allowDigMap ? pred.topK?.[0]?.char : tk?.[0]?.char) || tk?.[0]?.char || "";
+          const c0 = normalizeCharForAlpha(rawC0, allowDigMap);
+          if (!c0) return null;
+          if (!isDigitChar(c0)) allDig = false;
+          top1Chars.push(c0);
+          simSum += pred.bestCharSim || 0;
+          const p0 = pred.topK?.[0]?.prob ?? tk?.[0]?.prob ?? 0;
+          if (p0 < 0.78 && tk && tk.length > 1) {
+            subCands.push({ idx, p0, tk });
+          }
+        }
+        if (allDig || simSum / L < 0.56) return null;
+
+        let best = null;
+        let bestSc = -999;
+        const consider = (cand, subPen) => {
+          if (!cand || cand.w.length < minLen) return;
+          const minF = cand.w.length <= 5 ? minFreq5 : minFreqLong;
+          if (cand.f < minF) return;
+          const sc = cand.f - subPen;
+          if (sc > bestSc) {
+            bestSc = sc;
+            best = cand;
+          }
+        };
+
+        consider(lookupDel1(top1Chars.join("")), 0);
+        subCands.sort((a, b) => a.p0 - b.p0);
+        const limit = Math.min(maxSubPos, subCands.length);
+        for (let si = 0; si < limit; si++) {
+          const { idx, tk } = subCands[si];
+          const origCh = top1Chars[idx];
+          const limK = Math.min(4, tk.length);
+          for (let k = 1; k < limK; k++) {
+            const alt = tk[k];
+            if ((alt.prob || 0) < 0.04 && (alt.sim || 0) < 0.45) continue;
+            const ach = normalizeCharForAlpha(alt.char, allowDigMap);
+            if (!ach || ach === origCh) continue;
+            top1Chars[idx] = ach;
+            consider(lookupDel1(top1Chars.join("")), 0.08 * k);
+          }
+          top1Chars[idx] = origCh;
+        }
+        return best;
+      };
+
+      const findDrop1Weak = (items, minFreq) => {
+        const L = items.length;
+        if (L < 5) return null;
+        const allowDigMap = isPredomAlpha(items);
+        const chars = items.map((it) => {
+          const raw = (allowDigMap ? it.pred.topK?.[0]?.char : it.pred.alphaTopK?.[0]?.char) || it.pred.topK?.[0]?.char || "";
+          return normalizeCharForAlpha(raw, allowDigMap);
+        });
+        if (chars.some((c) => !c)) return null;
+        let best = null;
+        for (let p = 0; p < L; p++) {
+          const it = items[p];
+          const prob = it.pred.topK?.[0]?.prob ?? 0;
+          const sim = it.pred.bestCharSim || 0;
+          if (!(prob < 0.80 || sim < 0.74 || it.box.w < lh * 0.38)) continue;
+          const dropped = chars.slice(0, p).concat(chars.slice(p + 1)).join("");
+          if (dropped.length < 4) continue;
+          const hit = lookupCoreExact(dropped);
+          if (hit && hit.f >= minFreq && (!best || hit.f > best.f)) {
+            best = { p, hit };
+          }
+        }
+        return best;
+      };
+
+      const levenshteinMax2 = (a, b) => {
+        const m = a.length, n = b.length;
+        if (Math.abs(m - n) > 2) return 99;
+        let prev = new Int16Array(n + 1);
+        let cur = new Int16Array(n + 1);
+        for (let j = 0; j <= n; j++) prev[j] = j;
+        for (let i = 1; i <= m; i++) {
+          cur[0] = i;
+          let rowMin = cur[0];
+          const ca = a.charCodeAt(i - 1);
+          for (let j = 1; j <= n; j++) {
+            const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+            const d = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+            cur[j] = d;
+            if (d < rowMin) rowMin = d;
+          }
+          if (rowMin > 2) return 99;
+          const tmp = prev; prev = cur; cur = tmp;
+        }
+        return prev[n];
+      };
+
+      const findEdit2LongMatch = (items) => {
+        const L = items.length;
+        if (L < 7 || L > 18) return null;
+        const allowDigMap = isPredomAlpha(items);
+        let simSum = 0;
+        let raw = "";
+        for (let idx = 0; idx < L; idx++) {
+          const pred = items[idx].pred;
+          const chRaw = (allowDigMap ? pred.topK?.[0]?.char : pred.alphaTopK?.[0]?.char) || pred.topK?.[0]?.char || "";
+          const ch = normalizeCharForAlpha(chRaw, allowDigMap);
+          if (!ch) return null;
+          raw += ch;
+          simSum += pred.bestCharSim || 0;
+        }
+        if (simSum / L < 0.50) return null;
+        const firstPred = items[0].pred;
+        const firstSrc = firstPred.alphaTopK?.length ? firstPred.alphaTopK : firstPred.topK;
+        const firstOk = new Set();
+        for (let k = 0; k < Math.min(3, firstSrc?.length || 0); k++) {
+          const fc = normalizeCharForAlpha(firstSrc[k].char, allowDigMap);
+          if (fc) firstOk.add(fc);
+        }
+        if (raw[0]) firstOk.add(raw[0]);
+
+        let best = null;
+        let bestEd = 3;
+        let bestSc = -1;
+        const scanMap = (byLen, lang) => {
+          if (!byLen) return;
+          const adj = langPrior && langMode === "both" ? (langPrior[lang] || 0) * 0.12 : 0;
+          for (let tl = Math.max(7, L - 2); tl <= L + 2; tl++) {
+            const list = byLen.get(tl);
+            if (!list) continue;
+            for (let k = 0; k < list.length; k++) {
+              const cand = list[k];
+              if (cand.f < 0.48) break;
+              const ed = levenshteinMax2(raw, cand.w);
+              if (ed > 2 || ed === 0) continue;
+              if (ed === 2) {
+                if (cand.w.length < 8 || cand.f < 0.52 || ed / cand.w.length > 0.22) continue;
+                if (!firstOk.has(cand.w[0])) continue;
+              }
+              const sc = cand.f + adj;
+              if (ed < bestEd || (ed === bestEd && sc > bestSc)) {
+                bestEd = ed;
+                bestSc = sc;
+                best = { w: cand.w, f: cand.f, lang, ed };
+              }
+            }
+          }
+        };
+        if (useEs) scanMap(this.longCoreEs, "es");
+        if (useEn) scanMap(this.longCoreEn, "en");
+        return best;
+      };
+
+      const isPlanAllDigits = (items) =>
+        items.every((it) => {
+          const ch = it.pred.topK?.[0]?.char || "";
+          return ch && isDigitChar(ch);
+        });
+
+      const gapBetweenPlans = (a, b) => {
+        const lastA = a.validItems[a.validItems.length - 1]?.box;
+        const firstB = b.validItems[0]?.box;
+        if (!lastA || !firstB) return Infinity;
+        return firstB.x - (lastA.x + lastA.w);
+      };
+
+      const findTrieFuzzyMatch = (items, maxEd, minSimAvg) => {
+        const L = items.length;
+        if (L < (maxEd === 1 ? 5 : 8) || L > 18) return null;
+        const allowDigMap = isPredomAlpha(items);
+        let simSum = 0;
+        let raw = "";
+        for (let idx = 0; idx < L; idx++) {
+          const pred = items[idx].pred;
+          const chRaw = (allowDigMap ? pred.topK?.[0]?.char : pred.alphaTopK?.[0]?.char) || pred.topK?.[0]?.char || "";
+          const ch = normalizeCharForAlpha(chRaw, allowDigMap);
+          if (!ch) return null;
+          raw += ch;
+          simSum += pred.bestCharSim || 0;
+        }
+        if (simSum / L < minSimAvg) return null;
+        let firstOkSet = null;
+        if (maxEd >= 2) {
+          firstOkSet = new Set();
+          const fp = items[0].pred;
+          const fSrc = fp.alphaTopK?.length ? fp.alphaTopK : fp.topK;
+          for (let k = 0; k < Math.min(3, fSrc?.length || 0); k++) {
+            const fc = normalizeCharForAlpha(fSrc[k].char, allowDigMap);
+            if (fc) firstOkSet.add(fc);
+          }
+          if (raw[0]) firstOkSet.add(raw[0]);
+        }
+        let best = null;
+        const tryLang = (arr, lang) => {
+          if (!arr?.length) return;
+          const adj = langPrior && langMode === "both" ? (langPrior[lang] || 0) * 0.25 : 0;
+          const hit = this._trieFuzzySearch(arr, raw, maxEd, {
+            freqTbl: this.freqBonus?.[lang] || {},
+            langAdj: adj,
+            firstOkSet,
+            minLen: maxEd === 1 ? Math.max(5, L - 1) : Math.max(8, L - 2),
+            maxLen: L + maxEd,
+            nodeBudget: 2400,
+          });
+          if (hit && (!best || hit.sc > best.sc)) best = { ...hit, lang };
+        };
+        if (useEs) tryLang(this.esSorted, "es");
+        if (useEn) tryLang(this.enSorted, "en");
+        return best;
+      };
+
+      // Pase A: Fusión de ventanas de k = 5, 4, 3, 2 tokens consecutivos
+      const afterMerge = [];
+      let i = 0;
+      while (i < linePlans.length) {
+        let merged = false;
+        for (let k = Math.min(5, linePlans.length - i); k >= 2; k--) {
+          const slice = linePlans.slice(i, i + k);
+          let wideGap = false;
+          let maxInternalGap = 0;
+          for (let j = 0; j + 1 < k; j++) {
+            const g = gapBetweenPlans(slice[j], slice[j + 1]);
+            if (g > maxInternalGap) maxInternalGap = g;
+            if (g > lh * 0.95) { wideGap = true; break; }
+          }
+          if (wideGap) continue;
+
+          const allLongCore = slice.every((p) => {
+            const w = p.dec.winner;
+            return w && w.isConfirmed && w.isCore && w.word.length >= 3;
+          });
+          if (allLongCore && maxInternalGap >= lh * 0.45) continue;
+
+          const hasDefect = slice.some((p) => {
+            const w = p.dec.winner;
+            return !w || !w.isConfirmed || !w.isCore || (w.word.length <= 2 && !realStops.has(w.word.toLowerCase()));
+          });
+          if (!hasDefect) continue;
+
+          const mergedItems = [];
+          for (const p of slice) for (const it of p.validItems) mergedItems.push(it);
+          const L = mergedItems.length;
+          if (L < 4 || L > 18 || isPlanAllDigits(mergedItems)) continue;
+
+          // 1) Exacto Top-K (chequeo rápido primero, decode completo solo si se acepta)
+          const fastDec = this.decodeWord(mergedItems.map((it) => it.pred), fastDecOpts);
+          const ew = fastDec.winner;
+          const hasUnconf = slice.some((p) => !p.dec.winner?.isConfirmed);
+          const shortCnt = slice.filter((p) => (p.dec.winner?.word?.length || 0) <= 2).length;
+          if (ew && ew.isConfirmed && ew.isCore && ew.word.length >= 4 && (hasUnconf || shortCnt >= 2 || allLongCore === false)) {
+            const exactDec = this.decodeWord(mergedItems.map((it) => it.pred), decOpts);
+            afterMerge.push({ lineIndex: slice[0].lineIndex, lineMedH: lh, validItems: mergedItems, dec: exactDec, hypSummary: null, hypIdx: 0 });
+            i += k;
+            merged = true;
+            break;
+          }
+
+          // 2) 1 letra faltante (coreDel1) + fallback Virtual-Trie 650k 1-edit
+          const m1 = findDel1Match(mergedItems, 5, 0.52, 0.42, 5) || findTrieFuzzyMatch(mergedItems, 1, 0.52);
+          if (m1) {
+            afterMerge.push({
+              lineIndex: slice[0].lineIndex,
+              lineMedH: lh,
+              validItems: mergedItems,
+              dec: makeFuzzyDec(null, m1.w.toUpperCase(), m1.lang, m1.f, mergedItems),
+              hypSummary: null,
+              hypIdx: 0,
+            });
+            i += k;
+            merged = true;
+            break;
+          }
+
+          // 3) 1 letra sobrante débil
+          if (L >= 5) {
+            const d1 = findDrop1Weak(mergedItems, 0.44);
+            if (d1) {
+              const dropIt = mergedItems[d1.p];
+              rejectedBoxes.push({ x: dropIt.box.x, y: dropIt.box.y, w: dropIt.box.w, h: dropIt.box.h, noiseSim: dropIt.pred.noiseSim, bestCharSim: dropIt.pred.bestCharSim });
+              const keptItems = mergedItems.slice(0, d1.p).concat(mergedItems.slice(d1.p + 1));
+              let kDec = this.decodeWord(keptItems.map((it) => it.pred), decOpts);
+              if (!kDec.winner?.isConfirmed || !kDec.winner?.isCore) {
+                kDec = makeFuzzyDec(kDec, d1.hit.w.toUpperCase(), d1.hit.lang, d1.hit.f, keptItems);
+              }
+              afterMerge.push({ lineIndex: slice[0].lineIndex, lineMedH: lh, validItems: keptItems, dec: kDec, hypSummary: null, hypIdx: 0 });
+              i += k;
+              merged = true;
+              break;
+            }
+          }
+
+          // 4) 2-edit estricto para palabras largas fusionadas (core + Virtual-Trie 650k)
+          if (L >= 7 && (hasUnconf || shortCnt >= 2)) {
+            const m2 = findEdit2LongMatch(mergedItems) || findTrieFuzzyMatch(mergedItems, 2, 0.50);
+            if (m2) {
+              afterMerge.push({
+                lineIndex: slice[0].lineIndex,
+                lineMedH: lh,
+                validItems: mergedItems,
+                dec: makeFuzzyDec(null, m2.w.toUpperCase(), m2.lang, m2.f, mergedItems),
+                hypSummary: null,
+                hypIdx: 0,
+              });
+              i += k;
+              merged = true;
+              break;
+            }
+          }
+        }
+        if (!merged) {
+          afterMerge.push(linePlans[i]);
+          i++;
+        }
+      }
+
+      // Pase B: Rescate 1-edit (y 2-edit largo estricto) en tokens individuales no confirmados restantes
+      for (let pi = 0; pi < afterMerge.length; pi++) {
+        const rp = afterMerge[pi];
+        const w = rp.dec.winner;
+        if (!w || w.isConfirmed) continue;
+        const items = rp.validItems;
+        const L = items.length;
+        if (L < 4 || isPlanAllDigits(items) || this.userSiglas.has(w.word)) continue;
+
+        let minSim = 1, minProb = 1;
+        for (const it of items) {
+          const s = it.pred.bestCharSim || 0;
+          const p = it.pred.topK?.[0]?.prob ?? 0;
+          if (s < minSim) minSim = s;
+          if (p < minProb) minProb = p;
+        }
+        const sharpAll = minSim >= 0.78 && minProb >= 0.80;
+        if (sharpAll && L < 6) continue;
+
+        const m1 =
+          findDel1Match(items, 5, sharpAll ? 0.58 : 0.55, sharpAll ? 0.58 : 0.48, 4) ||
+          (!sharpAll ? findTrieFuzzyMatch(items, 1, 0.52) : null);
+        if (m1) {
+          rp.dec = makeFuzzyDec(rp.dec, m1.w.toUpperCase(), m1.lang, m1.f, items);
+          continue;
+        }
+        if (L >= 5 && !sharpAll) {
+          const d1 = findDrop1Weak(items, 0.50);
+          if (d1) {
+            const dropIt = items[d1.p];
+            rejectedBoxes.push({ x: dropIt.box.x, y: dropIt.box.y, w: dropIt.box.w, h: dropIt.box.h, noiseSim: dropIt.pred.noiseSim, bestCharSim: dropIt.pred.bestCharSim });
+            const keptItems = items.slice(0, d1.p).concat(items.slice(d1.p + 1));
+            let kDec = this.decodeWord(keptItems.map((it) => it.pred), decOpts);
+            if (!kDec.winner?.isConfirmed || !kDec.winner?.isCore) {
+              kDec = makeFuzzyDec(kDec, d1.hit.w.toUpperCase(), d1.hit.lang, d1.hit.f, keptItems);
+            }
+            rp.validItems = keptItems;
+            rp.dec = kDec;
+            continue;
+          }
+        }
+        if (L >= 7 && !sharpAll) {
+          const m2 = findEdit2LongMatch(items) || findTrieFuzzyMatch(items, 2, 0.50);
+          if (m2) {
+            rp.dec = makeFuzzyDec(rp.dec, m2.w.toUpperCase(), m2.lang, m2.f, items);
+          }
+        }
+      }
+
+      return afterMerge;
     }
 
     async readPhotoAuto(imgEl, opts = {}) {
@@ -4434,52 +5131,54 @@
       const pilotPol = polarityOpt === "auto" ? (medGrayInner < 95 ? "light" : "dark") : polarityOpt;
       const fillCss = estimateCanvasFillCss(workCv, pilotPol);
 
-      // 1. Auto-orientación 360° (Etapa 1: orient.onnx + Radon fino ±36°) o fallback clásico
+      // 1. Auto-orientación 360° (Etapa 1: orient.onnx + desempate de ejes con Etapa 2 + Radon ±44° enmascarado por texto)
       let autoRotCw = 0;
       let deskewDeg = 0;
       let stage1Trace = null;
+      let oriPred = null;
 
       if (autoOrient && !opts.roi) {
         let usedOrientNet = false;
         if (this.orientStage && this.orientStage.ready) {
           if (onProgress) onProgress("Etapa 1: detectando orientación (orient.onnx)…");
-          const ori = await this.orientStage.predict(workCv);
-          if (ori && ori.confidence >= 0.60) {
+          oriPred = await this.orientStage.predict(workCv);
+          if (oriPred) {
             usedOrientNet = true;
-            autoRotCw = ori.autoRotCw;
-            if (autoRotCw !== 0) workCv = rotateCanvas90(workCv, autoRotCw);
-            // Deskew fino sub-grado con Radon sobre cuadrante ya corregido (no depende de bordes/cuñas)
-            const finePeaks = this.estimateRadonPeaks(workCv, pilotPol, -29, 29, medGrayInner);
-            let remCw = 0;
-            if (finePeaks && finePeaks.length > 0 && finePeaks[0].score >= 0.08) {
-              const p0 = finePeaks[0];
-              // En grillas/hojas de practica (ej. hoja 21) evitar angulos diagonales (>20 deg) si el pico cerca de 0 es decente
-              const nearZero = Math.abs(p0.degCw) <= 20;
-              if (nearZero || p0.score >= 0.24) {
-                remCw = p0.degCw;
-              } else {
-                const zPeaks = this.estimateRadonPeaks(workCv, pilotPol, -12, 12, medGrayInner);
-                if (zPeaks && zPeaks.length > 0 && zPeaks[0].score >= p0.score * 0.55) {
-                  remCw = zPeaks[0].degCw;
-                } else {
-                  remCw = p0.degCw;
+            autoRotCw = oriPred.autoRotCw;
+
+            // Si orient.onnx tiene baja confianza (<0.62) y Etapa 2 está lista, desempatar eje horizontal vs vertical con Etapa 2
+            if (oriPred.confidence < 0.62 && this.regionStage && this.regionStage.ready) {
+              const q0 = oriPred.autoRotCw;
+              const qA = (q0 + 1) % 4;
+              const qB = (q0 + 3) % 4;
+              const qOrtho = oriPred.probs[qA] >= oriPred.probs[qB] ? qA : qB;
+              const scoreAxis = async (q) => {
+                const rc = q === 0 ? workCv : rotateCanvas90(workCv, q);
+                const s2 = await this.regionStage.detectRegions(rc, { polarity: polarityOpt, maxSide: 448, thrReg: 0.18, thrKer: 0.19 });
+                if (!s2 || !s2.regions.length) return oriPred.probs[q] * 0.5;
+                let horizScore = 0;
+                for (const r of s2.regions) {
+                  const ar = r.w / Math.max(1, r.h);
+                  horizScore += r.meanReg * (ar >= 1.25 ? Math.min(4.0, ar) : 0.35);
                 }
-              }
-            } else if (Math.abs(ori.remCw) >= 1.5 && Math.abs(ori.remCw) <= 29) {
-              remCw = ori.remCw;
+                return horizScore + oriPred.probs[q] * 1.6;
+              };
+              const sc0 = await scoreAxis(q0);
+              const scO = await scoreAxis(qOrtho);
+              if (scO > sc0 * 1.15) autoRotCw = qOrtho;
             }
-            if (Math.abs(remCw) < 0.7) remCw = 0;
-            deskewDeg = Number((-remCw).toFixed(1));
-            if (Math.abs(remCw) >= 0.7) workCv = rotateCanvasCw(workCv, remCw, maxDim, fillCss);
+
+            if (autoRotCw !== 0) workCv = rotateCanvas90(workCv, autoRotCw);
             stage1Trace = {
               usedNeural: true,
               autoRotCw,
               rotDegCw: autoRotCw * 90,
-              deskewDeg,
-              confidence: ori.confidence,
-              probs: ori.probs,
-              rawTiltDeg: Number((-ori.remCw).toFixed(1)),
-              elapsedMs: ori.elapsedMs,
+              deskewDeg: 0,
+              confidence: oriPred.confidence,
+              probs: oriPred.probs,
+              rawTiltDeg: Number((-oriPred.remCw).toFixed(1)),
+              verified180: false,
+              elapsedMs: oriPred.elapsedMs,
             };
           }
         }
@@ -4528,7 +5227,6 @@
           const m = ((deg % 90) + 90) % 90;
           return Math.min(m, 90 - m);
         };
-        // En carteles/portadas dispersas, Radon débil o pico muy oblicuo (>24°), asegurar que siempre se prueben 0°/180° y 90°/270°
         if (candidates[0].score < 0.72 || p1.score < 0.24 || skewFromAxis(p1.degCw) > 24 || (sparsePoster && candidates[0].dictPower < 35)) {
           if (!hasNear(0) && !hasNear(180)) {
             candidates.push(...(await this.scorePilotPair(workCv, 0, 0.35, pilotOpts)));
@@ -4538,45 +5236,12 @@
           }
         }
 
-        // Si las orientaciones clásicas siguen débiles (ej. MENTALISTA a 65°, tapa avión a 25°, PRO amarillo, BIOLOGIA), consultar Radon del Modelo 1!
         candidates.sort((a, b) => b.score - a.score);
-        const circDiff180 = (a, b) => {
-          const df = Math.abs((((a - b) % 180) + 180) % 180);
-          return Math.min(df, 180 - df);
-        };
-        const classicLooksSparseOrWeak =
-          (candidates[0].totalBoxes || 0) < 35 &&
-          candidates[0].validFrac < 0.70 &&
-          (candidates[0].dictPower < 24 || candidates[0].validFrac < 0.55 || (candidates[0].totalBoxes || 0) < 10);
-        const classicVeryBroken = (candidates[0].totalBoxes || 0) < 40 && candidates[0].validFrac < 0.38 && candidates[0].dictPower < 10;
-        if (this.detectorSession && (classicLooksSparseOrWeak || classicVeryBroken)) {
-          const detInit = await this.runDetector(workCv, 512);
-          const detRadon = this.estimateDetectorRadonPeaks(detInit);
-          if (detRadon && detRadon.peaks.length > 0 && detRadon.textPixels >= 45) {
-            const dp1 = detRadon.peaks[0];
-            const detPair = await this.scorePilotPair(workCv, dp1.degCw, 0.85, { ...pilotOpts, forceDetectorPilot: true });
-            candidates.push(...detPair);
-            // Re-evaluar también el mejor ángulo clásico con detector limpio para comparación justa (ej. amigos 87.5° vs 0°!)
-            const topClassicDeg = candidates[0].degCw;
-            if (circDiff180(topClassicDeg, dp1.degCw) >= 8) {
-              const detTop = await this.scorePilotPair(workCv, topClassicDeg, 0.85, { ...pilotOpts, forceDetectorPilot: true });
-              candidates.push(...detTop);
-            }
-            if (skewFromAxis(topClassicDeg) > 14 && skewFromAxis(dp1.degCw) > 14 && !candidates.some((c) => c.fromDetPilot && circDiff180(c.degCw, 0) < 10)) {
-              const detZero = await this.scorePilotPair(workCv, 0, 0.65, { ...pilotOpts, forceDetectorPilot: true });
-              candidates.push(...detZero);
-            }
-          }
-        }
-
-        // Penalizar orientaciones con poquísimas cajas VÁLIDAS (nunca usar basura con validFrac=0 para inflar maxValidBoxes!)
-        // y proteger contra ángulos muy oblicuos con texto débil/ruidoso (ej. ilustraciones diagonales o grilla hoja 21)
         const maxValidBoxes = Math.max(...candidates.map((c) => Math.round((c.totalBoxes || 0) * (c.validFrac || 0))), 1);
         for (const c of candidates) {
           const tb = c.totalBoxes || 0;
           const vb = Math.round(tb * (c.validFrac || 0));
-          const isCleanDet = Boolean(c.fromDetPilot) && c.validFrac >= 0.48 && tb >= 3;
-          if (!isCleanDet && vb < Math.min(18, maxValidBoxes * 0.25)) {
+          if (vb < Math.min(18, maxValidBoxes * 0.25)) {
             c.score -= 0.65;
           } else if (maxValidBoxes >= 45) {
             c.score += 0.10 * Math.min(1.0, vb / maxValidBoxes);
@@ -4601,12 +5266,12 @@
           autoRotCw,
           rotDegCw: autoRotCw * 90,
           deskewDeg,
-          confidence: 0,
-          probs: [0, 0, 0, 0],
-          elapsedMs: 0,
+          confidence: oriPred ? oriPred.confidence : 0,
+          probs: oriPred ? oriPred.probs : [0, 0, 0, 0],
+          elapsedMs: oriPred ? oriPred.elapsedMs : 0,
         };
         }
-      } else {
+      } else if (!this.regionStage || !this.regionStage.ready) {
         const peaks = this.estimateRadonPeaks(workCv, pilotPol, -12, 12, medGrayInner);
         const remCw = peaks[0]?.degCw ?? 0;
         if (Math.abs(remCw) >= 0.7) {
@@ -4615,98 +5280,442 @@
         }
       }
 
-      const workW = workCv.width;
-      const workH = workCv.height;
-      const workRgba = workCv.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, workW, workH).data;
+      // 1.5. Etapa 2 (region_selector.onnx) + Deskew fino Radon ±44° (enmascarado solo en tapas/ilustraciones o ángulos fuertes)
+      const runStage2 = async (cv) => {
+        if (!this.regionStage || !this.regionStage.ready) return null;
+        return this.regionStage.detectRegions(cv, {
+          polarity: polarityOpt,
+          isUserRoi: Boolean(opts.roi),
+          maxSide: 704,
+          thrReg: 0.16,
+          thrKer: 0.17,
+        });
+      };
 
-      // 1.5. Etapa 2: Selector dedicado de regiones de texto (region_selector.onnx)
+      const computeDomPol = (s2) => {
+        if (polarityOpt !== "auto") return polarityOpt;
+        if (!s2 || s2.regionCount === 0) return pilotPol;
+        const lightArea = s2.regions.filter((r) => r.polarity === "light").reduce((s, r) => s + r.areaHm, 0);
+        const darkArea = s2.regions.filter((r) => r.polarity === "dark").reduce((s, r) => s + r.areaHm, 0);
+        return lightArea > darkArea * 1.15 ? "light" : "dark";
+      };
+
       let stage2Res = null;
       let stage2Trace = null;
       let stage3Trace = null;
       let stage4Ms = 0;
       let stage2DominantPol = polarityOpt === "auto" ? pilotPol : polarityOpt;
+
       if (this.regionStage && this.regionStage.ready) {
         if (onProgress) onProgress("Etapa 2: seleccionando regiones de texto…");
-        stage2Res = await this.regionStage.detectRegions(workCv, {
-          polarity: polarityOpt,
-          isUserRoi: Boolean(opts.roi),
-          maxSide: 704,
-          thrReg: 0.25,
-          thrKer: 0.30,
-        });
-        if (stage2Res) {
-          stage2Trace = {
-            regionCount: stage2Res.regionCount,
-            discardedPct: stage2Res.discardedPct,
-            lightCount: stage2Res.lightCount,
-            darkCount: stage2Res.darkCount,
-            overlayDataUrl: stage2Res.overlayDataUrl,
-            elapsedMs: stage2Res.elapsedMs,
-          };
-          if (polarityOpt === "auto" && stage2Res.regionCount > 0) {
-            const lightArea = stage2Res.regions.filter((r) => r.polarity === "light").reduce((s, r) => s + r.areaHm, 0);
-            const darkArea = stage2Res.regions.filter((r) => r.polarity === "dark").reduce((s, r) => s + r.areaHm, 0);
-            stage2DominantPol = lightArea > darkArea * 1.15 ? "light" : "dark";
+        stage2Res = await runStage2(workCv);
+        stage2DominantPol = computeDomPol(stage2Res);
+
+        const allowWideDeskew = autoOrient && !opts.roi && Boolean(stage1Trace?.usedNeural);
+        const deskewLimit = allowWideDeskew ? 29 : 12;
+        if (allowWideDeskew || !autoOrient || opts.roi) {
+          // 1) Radon clásico sobre la hoja (excelente en cuadernos rayados como 09 y fotos limpias como amigos!)
+          const unmaskedPeaks = this.estimateRadonPeaks(workCv, stage2DominantPol, -deskewLimit, deskewLimit, medGrayInner, null);
+          let bestPeak = unmaskedPeaks?.[0] || { degCw: 0, score: 0 };
+
+          // 2) En escenas con mucho fondo/ilustración (discardedPct >= 75%, ej. tapas de libros) o inclinación > 5°,
+          //    consultar también Radon enmascarado a las regiones de texto de Etapa 2 en rango ampliado ±44°
+          const hasTextMask = Boolean(stage2Res && stage2Res.regionCount > 0 && stage2Res.rawMaps);
+          const isSparseCover = Boolean(stage2Res && stage2Res.regionCount <= 10 && stage2Res.discardedPct >= 75);
+          if (hasTextMask && (isSparseCover || bestPeak.score < 0.14)) {
+            const textMask = { reg: stage2Res.rawMaps.reg, hmW: stage2Res.rawMaps.hmW, hmH: stage2Res.rawMaps.hmH, minScore: 0.16 };
+            const maskedLim = allowWideDeskew ? 44 : 12;
+            const maskedPeaks = this.estimateRadonPeaks(workCv, stage2DominantPol, -maskedLim, maskedLim, medGrayInner, textMask);
+            const mp = maskedPeaks?.[0];
+            if (mp && mp.score >= 0.10) {
+              const unmaskedStraightStrong = Math.abs(bestPeak.degCw) <= 4.0 && bestPeak.score >= 0.22;
+              const maskedHugeTilt = Math.abs(mp.degCw) >= 24.0 && mp.score >= 0.35 && mp.score > bestPeak.score * 1.45;
+              const tooFewRegsForHugeTilt = stage2Res.regionCount <= 2 && Math.abs(mp.degCw) >= 20.0;
+              if (!tooFewRegsForHugeTilt && (maskedHugeTilt || !unmaskedStraightStrong)) {
+                bestPeak = mp;
+              }
+            }
+          }
+
+          let remCw = 0;
+          if (bestPeak.score >= 0.08) {
+            const nearZero = Math.abs(bestPeak.degCw) <= 20;
+            if (nearZero || bestPeak.score >= 0.24) {
+              remCw = bestPeak.degCw;
+            } else {
+              const zPeaks = this.estimateRadonPeaks(workCv, stage2DominantPol, -12, 12, medGrayInner, null);
+              if (zPeaks && zPeaks.length > 0 && zPeaks[0].score >= bestPeak.score * 0.55) {
+                remCw = zPeaks[0].degCw;
+              } else {
+                remCw = bestPeak.degCw;
+              }
+            }
+          } else if (allowWideDeskew && oriPred && Math.abs(oriPred.remCw) >= 1.5 && Math.abs(oriPred.remCw) <= 29) {
+            remCw = oriPred.remCw;
+          }
+          if (Math.abs(remCw) < 0.7) remCw = 0;
+          if (Math.abs(remCw) >= 0.7) {
+            const preDeskewS2 = stage2Res;
+            const fillDeskew = estimateCanvasFillCss(workCv, stage2DominantPol);
+            workCv = rotateCanvasCw(workCv, remCw, maxDim, fillDeskew);
+            deskewDeg = Number((-remCw).toFixed(1));
+            if (stage1Trace) stage1Trace.deskewDeg = deskewDeg;
+            if (Math.abs(remCw) >= 1.2 || !stage2Res || stage2Res.regionCount === 0) {
+              stage2Res = await runStage2(workCv);
+              // Consistencia Etapa 2 pre-deskew vs post-deskew: evita que hojas vecinas rechazadas reaparezcan tras rotar fuerte (ej. 20 at -24°)
+              if (Math.abs(remCw) >= 10 && preDeskewS2?.rawMaps && workCv._rotMeta && stage2Res?.regions?.length) {
+                const rm = workCv._rotMeta;
+                const pMap = preDeskewS2.rawMaps;
+                const cosR = Math.cos(rm.rad);
+                const sinR = Math.sin(rm.rad);
+                const invDown = 1.0 / (rm.down || 1.0);
+                const ocx = rm.outW * 0.5;
+                const ocy = rm.outH * 0.5;
+                const keptRegs = [];
+                const dropRegs = [];
+                for (const r of stage2Res.regions) {
+                  let maxPreReg = 0;
+                  let validPts = 0;
+                  for (let gy = 0; gy < 3; gy++) {
+                    const py = r.y + ((gy + 0.5) / 3) * r.h;
+                    const dy = (py - ocy) * invDown;
+                    for (let gx = 0; gx < 3; gx++) {
+                      const px = r.x + ((gx + 0.5) / 3) * r.w;
+                      const dx = (px - ocx) * invDown;
+                      const sx = dx * cosR + dy * sinR + rm.srcW * 0.5;
+                      const sy = -dx * sinR + dy * cosR + rm.srcH * 0.5;
+                      if (sx < 0 || sx >= rm.srcW || sy < 0 || sy >= rm.srcH) continue;
+                      validPts++;
+                      const hx = Math.max(0, Math.min(pMap.hmW - 1, Math.round(sx / pMap.sx)));
+                      const hy = Math.max(0, Math.min(pMap.hmH - 1, Math.round(sy / pMap.sy)));
+                      const rv = pMap.reg[hy * pMap.hmW + hx];
+                      if (rv > maxPreReg) maxPreReg = rv;
+                    }
+                  }
+                  if (validPts === 0 || maxPreReg >= 0.14) keptRegs.push(r);
+                  else dropRegs.push(r);
+                }
+                if (dropRegs.length > 0 && keptRegs.length > 0) {
+                  const curMap = stage2Res.rawMaps;
+                  for (const dr of dropRegs) {
+                    const x0 = Math.max(0, Math.floor(dr.x / curMap.sx));
+                    const x1 = Math.min(curMap.hmW - 1, Math.ceil((dr.x + dr.w) / curMap.sx));
+                    const y0 = Math.max(0, Math.floor(dr.y / curMap.sy));
+                    const y1 = Math.min(curMap.hmH - 1, Math.ceil((dr.y + dr.h) / curMap.sy));
+                    for (let hy = y0; hy <= y1; hy++) {
+                      const ro = hy * curMap.hmW;
+                      for (let hx = x0; hx <= x1; hx++) curMap.reg[ro + hx] = 0;
+                    }
+                  }
+                  keptRegs.forEach((kr, ki) => { kr.id = ki; });
+                  stage2Res.regions = keptRegs;
+                  stage2Res.regionCount = keptRegs.length;
+                  stage2Res.lightCount = keptRegs.filter((kr) => kr.polarity === "light").length;
+                  stage2Res.darkCount = keptRegs.length - stage2Res.lightCount;
+                }
+              }
+              stage2DominantPol = computeDomPol(stage2Res);
+            }
           }
         }
       }
+
+      const updateStage2Trace = (s2) => {
+        if (!s2) return null;
+        return {
+          regionCount: s2.regionCount,
+          discardedPct: s2.discardedPct,
+          lightCount: s2.lightCount,
+          darkCount: s2.darkCount,
+          overlayDataUrl: s2.overlayDataUrl,
+          elapsedMs: s2.elapsedMs,
+        };
+      };
+      stage2Trace = updateStage2Trace(stage2Res);
+
+      let workW = workCv.width;
+      let workH = workCv.height;
+      let workRgba = workCv.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, workW, workH).data;
 
       const gSize = this.glyphSize || 64;
       let det = null;
       let chosen = null;
       let usedStage3 = false;
       let stage3BinaryUrl = "";
+      let stage3SegByPol = null;
 
-      // Camino rapido v2: Etapa 2 -> Etapa 3 (letter_splitter.onnx empaquetado) -> Etapa 4 (handware.onnx 96×96)
-      if (this.splitterStage && this.splitterStage.ready && stage2Res) {
-        usedStage3 = true;
-        if (stage2Res.regionCount === 0 && !opts.roi) {
-          chosen = {
-            pol: stage2DominantPol,
-            seg: { ink: new Uint8Array(0), labels: new Int32Array(0), boxes: [], medianH: 28 },
-            glyphs: [],
-            bmap: [],
-            preds: [],
-            validCount: 0,
+      // Helper reutilizable para Etapas 3 + 4 (permite verificación limpia de 180° si orient.onnx dudó)
+      const runStages3And4 = async (cv, s2, domPol) => {
+        if (!this.splitterStage || !this.splitterStage.ready || !s2) return null;
+        if (s2.regionCount === 0 && !opts.roi) {
+          return {
+            used: true,
+            binaryUrl: "",
+            s3Trace: { sheetCount: 0, stripCount: 0, splitCount: 0, charCount: 0, previewDataUrl: "", elapsedMs: 0 },
+            s4Ms: 0,
+            segByPol: null,
+            chosenObj: {
+              pol: domPol,
+              seg: { ink: new Uint8Array(0), labels: new Int32Array(0), boxes: [], medianH: 28 },
+              glyphs: [],
+              bmap: [],
+              preds: [],
+              validCount: 0,
+            },
           };
-        } else {
-          if (onProgress) onProgress("Etapa 3: dividiendo letras y espacios…");
-          // Rescate de titulos gigantes partidos por renglones (ej. HISTORIA en 09):
-          // si la pagina tiene <= 40 cajas totales y existe una region Etapa 2 gigante (>2.8x mediana),
-          // incluir las cajas CC/detector de respaldo para no perder letras finas altas.
-          const splRes = await this.splitterStage.splitRegions(workCv, stage2Res.regions, this, {
-            thresholdC,
-            removeLines,
-            glyphSize: gSize,
-            thrCtr: 0.34,
-            regionStage: this.regionStage,
-            stage2Res,
+        }
+        if (onProgress) onProgress("Etapa 3: dividiendo letras y espacios…");
+        const splRes = await this.splitterStage.splitRegions(cv, s2.regions, this, {
+          thresholdC,
+          removeLines,
+          glyphSize: gSize,
+          thrCtr: 0.34,
+          regionStage: this.regionStage,
+          stage2Res: s2,
+          rotValidMask: cv._rotMeta || null,
+        });
+        if (!splRes || splRes.glyphs.length === 0) {
+          return { used: false, binaryUrl: splRes?.binaryDataUrl || "", s3Trace: null, s4Ms: 0, segByPol: null, chosenObj: null };
+        }
+        // Reunir glifos principales + todas las propuestas de corte Etapa 3 en UN SOLO classifyBatch (cero cortes ciegos!)
+        const proposals = splRes.splitProposals || [];
+        const batchGlyphs = splRes.glyphs.slice();
+        const propEntries = [];
+        for (const prop of proposals) {
+          const mappedParts = prop.parts.map((pt) => {
+            const batchIdx = batchGlyphs.length;
+            batchGlyphs.push(pt.arr);
+            return { box: pt.box, arr: pt.arr, batchIdx };
           });
-          if (splRes && splRes.glyphs.length > 0) {
-            stage3BinaryUrl = splRes.binaryDataUrl || "";
-            stage3Trace = {
-              sheetCount: splRes.sheetCount,
-              stripCount: splRes.stripCount,
-              splitCount: splRes.splitCount || 0,
-              charCount: splRes.glyphs.length,
-              previewDataUrl: splRes.previewDataUrl,
-              elapsedMs: splRes.elapsedMs,
-            };
-            if (onProgress) onProgress(`Etapa 4: clasificando ${splRes.glyphs.length} letras a ${gSize}×${gSize}…`);
-            const t4 = performance.now();
-            const splPreds = await this.classifyBatch(splRes.glyphs, Math.max(topK, 5), 64, onProgress);
-            stage4Ms = Math.round(performance.now() - t4);
-            const sMedH = medianOf(splRes.boxes.map((b) => b.h)) || 28;
-            chosen = {
-              pol: stage2DominantPol,
-              seg: { ink: splRes.fullInk || new Uint8Array(0), labels: splRes.fullLabels || null, boxes: splRes.boxes, medianH: sMedH },
-              glyphs: splRes.glyphs,
-              bmap: splRes.boxes.map((_, idx) => ({ boxIdx: idx, gIdx: idx })),
-              preds: splPreds,
-              validCount: splPreds.filter((p) => !p.isNoise).length,
-            };
+          propEntries.push({ boxIdx: prop.boxIdx, lineCharH: prop.lineCharH, parts: mappedParts });
+        }
+
+        if (onProgress) onProgress(`Etapa 4: clasificando ${batchGlyphs.length} letras a ${gSize}×${gSize}…`);
+        const t4 = performance.now();
+        const allPreds = await this.classifyBatch(batchGlyphs, Math.max(topK, 5), 64, onProgress);
+        const s4Ms = Math.round(performance.now() - t4);
+
+        // Evaluar cada propuesta de corte Etapa 3 usando la similitud real de Etapa 4 (protege M, W, Ñ, H, A y rescata cadenas de 3+!)
+        const acceptedByBoxIdx = new Map();
+        let acceptedSplits = 0;
+        for (const prop of propEntries) {
+          const origBox = splRes.boxes[prop.boxIdx];
+          const origPred = allPreds[prop.boxIdx];
+          if (!origBox || !origPred) continue;
+          const unsplitSim = origPred.isNoise ? 0.25 : origPred.bestCharSim;
+          const wRat = origBox.w / Math.max(12, prop.lineCharH || origBox.h);
+
+          if (prop.parts.length === 2 && wRat < 1.65) {
+            // Caso A: par pegado en zona crítica de letras anchas (M en amigos, W, Ñ, H, A) y angostas limpias (U/H/N/J)
+            if (!origPred.isNoise && unsplitSim >= 0.70 && wRat < 1.38) continue;
+            if (!origPred.isNoise && unsplitSim >= 0.74 && wRat < 1.55) continue;
+            if (wRat < 1.05 && !origPred.isNoise && unsplitSim >= 0.58) continue;
+            let allValid = true;
+            let sumSim = 0;
+            let minPartSim = Infinity;
+            for (const pt of prop.parts) {
+              const pp = allPreds[pt.batchIdx];
+              if (!pp || pp.isNoise || pp.bestCharSim < this.minCharSim) {
+                allValid = false;
+                break;
+              }
+              sumSim += pp.bestCharSim;
+              if (pp.bestCharSim < minPartSim) minPartSim = pp.bestCharSim;
+            }
+            if (!allValid || minPartSim < 0.45) continue;
+            const meanSplitSim = sumSim / prop.parts.length;
+            const acceptNarrow = wRat < 1.05 && meanSplitSim > unsplitSim + 0.08;
+            const acceptNormal = wRat >= 1.05 && (origPred.isNoise || unsplitSim < 0.74) && meanSplitSim > unsplitSim + 0.02;
+            const acceptWide = wRat >= 1.50 && (origPred.isNoise || unsplitSim < 0.78) && meanSplitSim >= unsplitSim - 0.02 && minPartSim >= 0.48;
+            if (acceptNarrow || acceptNormal || acceptWide) {
+              const children = prop.parts.map((pt, ki) => ({
+                box: {
+                  ...pt.box,
+                  _stage3Accepted: true,
+                  affAfter: ki + 1 < prop.parts.length ? 0.85 : origBox.affAfter,
+                },
+                arr: pt.arr,
+                pred: allPreds[pt.batchIdx],
+              }));
+              acceptedByBoxIdx.set(prop.boxIdx, children);
+              acceptedSplits++;
+            }
           } else {
-            usedStage3 = false;
+            // Caso B: cadenas multi-letra (3+ partes o wRat >= 1.65) — filtrar válidas individualmente (F-rows en 22, 13, 15!)
+            const validParts = [];
+            let sumSim = 0;
+            for (const pt of prop.parts) {
+              const pp = allPreds[pt.batchIdx];
+              if (pp && !pp.isNoise && pp.bestCharSim >= this.minCharSim) {
+                validParts.push({ pt, pp });
+                sumSim += pp.bestCharSim;
+              }
+            }
+            if (validParts.length < 2) continue;
+            const meanValidSim = sumSim / validParts.length;
+            const isRealSplitGain =
+              (origPred.isNoise && meanValidSim >= 0.48) ||
+              (unsplitSim < 0.78 && meanValidSim >= Math.max(0.50, unsplitSim + 0.03)) ||
+              (meanValidSim >= unsplitSim + 0.06);
+            if (isRealSplitGain) {
+              const children = validParts.map(({ pt, pp }, ki) => ({
+                box: {
+                  ...pt.box,
+                  _stage3Accepted: true,
+                  affAfter: ki + 1 < validParts.length ? 0.85 : origBox.affAfter,
+                },
+                arr: pt.arr,
+                pred: pp,
+              }));
+              acceptedByBoxIdx.set(prop.boxIdx, children);
+              acceptedSplits++;
+            }
+          }
+        }
+
+        const finalBoxes = [];
+        const finalGlyphs = [];
+        const finalPreds = [];
+        for (let bi = 0; bi < splRes.boxes.length; bi++) {
+          const rep = acceptedByBoxIdx.get(bi);
+          if (rep) {
+            for (const ch of rep) {
+              finalBoxes.push(ch.box);
+              finalGlyphs.push(ch.arr);
+              finalPreds.push(ch.pred);
+            }
+          } else {
+            const b = splRes.boxes[bi];
+            const p = allPreds[bi];
+            // Descartar rescates locales por pico Etapa 3 que no superen filtro de calidad
+            if (b.fromPeakRescue && (!p || p.isNoise || p.bestCharSim < 0.68)) continue;
+            finalBoxes.push(b);
+            finalGlyphs.push(splRes.glyphs[bi]);
+            finalPreds.push(p);
+          }
+        }
+
+        const s3Trace = {
+          sheetCount: splRes.sheetCount,
+          stripCount: splRes.stripCount,
+          splitCount: acceptedSplits,
+          charCount: finalGlyphs.length,
+          previewDataUrl: splRes.previewDataUrl,
+          elapsedMs: splRes.elapsedMs,
+        };
+        const sMedH = medianOf(finalBoxes.map((b) => b.h)) || 28;
+        return {
+          used: true,
+          binaryUrl: splRes.binaryDataUrl || "",
+          s3Trace,
+          s4Ms,
+          segByPol: splRes.segByPol || null,
+          chosenObj: {
+            pol: domPol,
+            seg: { ink: splRes.fullInk || new Uint8Array(0), labels: splRes.fullLabels || null, boxes: finalBoxes, medianH: sMedH },
+            glyphs: finalGlyphs,
+            bmap: finalBoxes.map((_, idx) => ({ boxIdx: idx, gIdx: idx })),
+            preds: finalPreds,
+            validCount: finalPreds.filter((p) => !p.isNoise).length,
+          },
+        };
+      };
+
+      // Camino rapido v2: Etapa 2 -> Etapa 3 -> Etapa 4
+      const s34 = await runStages3And4(workCv, stage2Res, stage2DominantPol);
+      if (s34 && s34.used) {
+        usedStage3 = true;
+        stage3BinaryUrl = s34.binaryUrl;
+        stage3Trace = s34.s3Trace;
+        stage4Ms = s34.s4Ms;
+        stage3SegByPol = s34.segByPol;
+        chosen = s34.chosenObj;
+
+        // Verificación rápida 180° (~25ms en 1 lote ONNX) si orient.onnx dudó (<85%) o los glifos salieron débiles (ej. 1984 / SUBE dorso!)
+        if (autoOrient && !opts.roi && chosen && chosen.glyphs.length >= 4) {
+          const validSims = chosen.preds.filter((p) => !p.isNoise).map((p) => p.bestCharSim);
+          const meanValidSim = validSims.length ? validSims.reduce((a, b) => a + b, 0) / validSims.length : 0;
+          const lowConfOrient = !stage1Trace || !stage1Trace.usedNeural || stage1Trace.confidence < 0.85;
+          const allowFlipCheck = lowConfOrient || (chosen.validCount >= 10 && meanValidSim < 0.68);
+          const flipMargin = lowConfOrient ? 0.075 : 0.12;
+          if (allowFlipCheck) {
+            const sampleIdxs = [];
+            const medH = chosen.seg.medianH || 28;
+            for (let i = 0; i < chosen.seg.boxes.length; i++) {
+              if (chosen.seg.boxes[i].h >= medH * 0.55) sampleIdxs.push(i);
+            }
+            const pool = sampleIdxs.length >= 4 ? sampleIdxs : chosen.seg.boxes.map((_, i) => i);
+            const takeN = Math.min(28, pool.length);
+            const stride = pool.length / takeN;
+            const picked = [];
+            for (let k = 0; k < takeN; k++) {
+              picked.push(pool[Math.min(pool.length - 1, Math.floor(k * stride))]);
+            }
+            const preds0 = picked.map((idx) => chosen.preds[idx]);
+            const preds180 = await this.classifyBatch(picked.map((idx) => flipGlyph180(chosen.glyphs[idx])), 5, 64);
+
+            const scoreDir180 = (pList, rev) => {
+              let simSum = 0, sharpSum = 0, vCnt = 0, digStrong = 0;
+              for (const p of pList) {
+                if (p.isNoise || p.bestCharSim < 0.44) {
+                  simSum -= 0.25;
+                } else {
+                  vCnt++;
+                  simSum += p.bestCharSim;
+                  sharpSum += p.topK[0]?.prob ?? 0;
+                  if (isDigitChar(p.bestChar) && p.bestCharSim >= 0.76 && (p.topK[0]?.prob ?? 0) >= 0.80) digStrong++;
+                }
+              }
+              const vFrac = vCnt / Math.max(1, pList.length);
+              const avgSharp = vCnt > 0 ? sharpSum / vCnt : 0;
+              // Mini-chequeo de palabras reales en los grupos de cajas muestreados
+              let dictBonus = 0;
+              const boxesSub = picked.map((idx, k) => ({ ...chosen.seg.boxes[idx], _p: pList[k] }));
+              const grp = this.groupIntoLinesAndWords(boxesSub, medH, null);
+              let wTested = 0, wHits = 0;
+              for (const ln of grp) {
+                for (const wb of ln.words) {
+                  if (wb.length < 3 || wb.length > 14 || wTested >= 6) continue;
+                  wTested++;
+                  const seq = wb.map((b) => b._p);
+                  if (rev) seq.reverse();
+                  const dec = this.decodeWord(seq, { topK: 4, beamWidth: 40, bigramWeight, langMode, skipTree: true });
+                  const w = dec.winner;
+                  if (w && ((w.isConfirmed && w.isCore) || (isAllDigits(w.word) && seq.every((sp) => sp.bestCharSim >= 0.72)))) {
+                    wHits++;
+                  }
+                }
+              }
+              if (wTested > 0) dictBonus = 0.28 * (wHits / wTested);
+              const digBonus = 0.14 * (digStrong / Math.max(1, pList.length));
+              return simSum / Math.max(1, pList.length) + 0.30 * vFrac + 0.22 * avgSharp + dictBonus + digBonus;
+            };
+
+            const s0 = scoreDir180(preds0, false);
+            const s180 = scoreDir180(preds180, true);
+            if (s180 > s0 + flipMargin) {
+              workCv = rotateCanvas90(workCv, 2);
+              autoRotCw = (autoRotCw + 2) % 4;
+              if (stage1Trace) {
+                stage1Trace.autoRotCw = autoRotCw;
+                stage1Trace.rotDegCw = autoRotCw * 90;
+                stage1Trace.verified180 = true;
+              }
+              workW = workCv.width;
+              workH = workCv.height;
+              workRgba = workCv.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, workW, workH).data;
+              stage2Res = await runStage2(workCv);
+              stage2DominantPol = computeDomPol(stage2Res);
+              stage2Trace = updateStage2Trace(stage2Res);
+              const s34Flip = await runStages3And4(workCv, stage2Res, stage2DominantPol);
+              if (s34Flip && s34Flip.used) {
+                stage3BinaryUrl = s34Flip.binaryUrl;
+                stage3Trace = s34Flip.s3Trace;
+                stage4Ms += s34Flip.s4Ms;
+                stage3SegByPol = s34Flip.segByPol;
+                chosen = s34Flip.chosenObj;
+              }
+            }
           }
         }
       }
@@ -4956,7 +5965,21 @@
       const baseGlyphs = chosen.glyphs;
       const baseMap = chosen.bmap;
       const basePreds = chosen.preds;
-      const binaryDataUrl = stage3BinaryUrl || (seg && seg.ink.length > 0 ? inkMaskToPreviewDataUrl(seg.ink, workW, workH, 900) : "");
+      let binaryDataUrl = stage3BinaryUrl || (seg && seg.ink.length > 0 ? inkMaskToPreviewDataUrl(seg.ink, workW, workH, 900) : "");
+      if (!binaryDataUrl && workW > 0 && workH > 0) {
+        const fbGray = this.rgbaToGray(workRgba, workW * workH, polarityUsed);
+        const fbInk = this.extractInkMask(fbGray, workW, workH, thresholdC, polarityUsed, removeLines && polarityUsed === "dark", workRgba, true, false, workCv._rotMeta || null);
+        binaryDataUrl = inkMaskToPreviewDataUrl(fbInk, workW, workH, 900);
+      }
+
+      const buildEmptyTrace = () => ({
+        version: usedStage3 || Boolean(stage2Trace) ? "v2" : "v2-fallback",
+        stage1: stage1Trace,
+        stage2: stage2Trace,
+        stage3: stage3Trace,
+        stage4: { glyphSize: gSize, glyphCount: baseGlyphs.length, elapsedMs: stage4Ms },
+        stage5: { wordCount: 0, confirmedCount: 0, rejectedCount: 0, detectedLang: isAutoLang ? "es" : langModeReq, elapsedMs: 0 },
+      });
 
       if (!seg || seg.boxes.length === 0) {
         return {
@@ -4971,6 +5994,7 @@
           glyphSize: gSize,
           autoRotCw,
           deskewDeg,
+          pipelineTrace: buildEmptyTrace(),
           binaryDataUrl,
           workCanvas: workCv,
           workW,
@@ -5069,7 +6093,7 @@
       // ordenando primero por menor similitud, y exige box.h <= 1.65*medianH (evita partir íconos altos como `!` en cartel!).
       const tightSplitPlans = [];
       const tightSplitArrs = [];
-      const MAX_TIGHT_ARRS = 36;
+      const MAX_TIGHT_ARRS = 144;
 
       const buildRelaxedCuts = (box, refH, kParts) => {
         const bw = box.w;
@@ -5099,6 +6123,7 @@
         }
 
         const minSeg = Math.max(4, Math.floor(refH * 0.22));
+        const maxTightCost = bw < refH * 1.35 ? 0.56 : 0.72;
         const cuts = [0];
         if (kParts === 2) {
           const lo = minSeg;
@@ -5110,7 +6135,7 @@
             const v = cost[x] + Math.abs(x - center) * 0.0012;
             if (v < bestV) { bestV = v; bestX = x; }
           }
-          if (cost[bestX] > 0.62) return null;
+          if (cost[bestX] > maxTightCost) return null;
           cuts.push(bestX);
         } else {
           for (let k = 1; k < kParts; k++) {
@@ -5124,7 +6149,7 @@
               const v = cost[x] + Math.abs(x - center) * 0.0018;
               if (v < bestV) { bestV = v; bestX = x; }
             }
-            if (cost[bestX] > 0.62) return null;
+            if (cost[bestX] > maxTightCost) return null;
             cuts.push(bestX);
           }
         }
@@ -5157,18 +6182,24 @@
 
       const tightOrder = [];
       const pageHRef = seg.medianH || 28;
-      // Re-habilitar corte estrecho guiado por similitud ONNX (1 solo lote <=36 recortes!) como refuerzo post-Etapa 3
+      // Corte estrecho guiado por similitud ONNX (hasta 128 recortes) como refuerzo post-Etapa 3
       for (let idx = 0; idx < finalMeta.length; idx++) {
         const entry = finalMeta[idx];
         const box = entry.box;
         const pred = entry.pred;
-        if (!pred.isNoise && pred.bestCharSim >= 0.74) continue;
-        if (box.usedLocalRgb) continue;
-        if (box.h > pageHRef * 1.65) continue;
         const refH = Math.max(12, Math.min(pageHRef * 1.35, box.h));
         const wRat = box.w / refH;
-        if (wRat < 0.85 || wRat > 2.45) continue;
-        tightOrder.push({ idx, refH, wRat, unsplitSim: pred.isNoise ? 0.30 : pred.bestCharSim });
+        const unsplitSim = pred.isNoise ? 0.30 : pred.bestCharSim;
+        if (!pred.isNoise && pred.bestCharSim >= 0.74 && wRat < 1.50) continue;
+        if (!pred.isNoise && pred.bestCharSim >= 0.78) continue;
+        if (box.usedLocalRgb) continue;
+        if (box.polarity && box.polarity !== polarityUsed) continue;
+        if (box.h > pageHRef * 1.65) continue;
+        const allowWide = wRat >= 1.50 && unsplitSim < 0.78;
+        const allowMid = wRat >= 1.10 && unsplitSim < 0.72;
+        const allowTight = wRat >= 0.88 && unsplitSim < 0.58;
+        if (wRat > 2.45 || (!allowWide && !allowMid && !allowTight)) continue;
+        tightOrder.push({ idx, refH, wRat, unsplitSim });
       }
       tightOrder.sort((a, b) => a.unsplitSim - b.unsplitSim);
 
@@ -5271,6 +6302,8 @@
       }
 
       if (cleanBoxes.length === 0) {
+        const emptyTrace = buildEmptyTrace();
+        emptyTrace.stage5.rejectedCount = rejectedBoxes.length;
         return {
           text: "",
           lines: [],
@@ -5283,6 +6316,7 @@
           glyphSize: gSize,
           autoRotCw,
           deskewDeg,
+          pipelineTrace: emptyTrace,
           binaryDataUrl,
           workCanvas: workCv,
           workW,
@@ -5463,16 +6497,16 @@
       let langPrior = null;
       if (isAutoLang) {
         const shortEnStop = new Set(["OF", "THE", "AND", "FOR", "WITH", "FROM", "THIS", "THAT", "ARE", "WAS", "NOT", "YOUR", "ALL", "NEW", "BY", "TO"]);
-        const shortEsStop = new Set(["EL", "LA", "LOS", "LAS", "DEL", "QUE", "CON", "POR", "PARA", "UNA", "UNO", "COMO", "PERO", "SUS", "MAS", "SIN", "SON", "FUE"]);
+        const shortEsStop = new Set(["DE", "EN", "AL", "DEL", "CON", "POR", "SIN", "EL", "LA", "LOS", "LAS", "QUE", "PARA", "UNA", "UNO", "COMO", "PERO", "SUS", "MAS", "SON", "FUE", "SER", "VER", "SOL", "MES", "DIA", "MUY", "TODO", "CADA"]);
         let esScore = 0, enScore = 0, esHits = 0, enHits = 0;
         for (const pw of prelimWords) {
           const w = pw.dec.winner;
           if (!w || !w.isConfirmed) continue;
           const up = w.word;
-          if (up.length === 2) {
-            if (shortEnStop.has(up)) { enScore += 1.6; enHits += 0.5; }
-            else if (shortEsStop.has(up)) { esScore += 1.6; esHits += 0.5; }
-            continue;
+          if (up.length === 2 || up.length === 3) {
+            if (shortEnStop.has(up) && !shortEsStop.has(up)) { enScore += 1.6; enHits += 0.6; continue; }
+            if (shortEsStop.has(up) && !shortEnStop.has(up)) { esScore += 1.6; esHits += 0.6; continue; }
+            if (up.length === 2) continue;
           }
           if (up.length < 3) continue;
           const hasEs = w.sources.includes("ES");
@@ -5513,19 +6547,18 @@
           esScore += qEs.sc; esHits += qEs.hits;
           enScore += qEn.sc; enHits += qEn.hits;
         }
-        if (enHits >= 1 && esHits === 0) {
+        if (enHits >= 1.5 && enScore > esScore * 1.40) {
           effectiveLang = "en";
-        } else if (esHits >= 1 && enHits === 0) {
+        } else if (esHits >= 1.5 && enHits >= 1.5 && Math.min(esScore, enScore) > Math.max(esScore, enScore) * 0.35) {
+          effectiveLang = "both";
+          langPrior = esScore >= enScore ? { es: 0.35, en: -0.25 } : { es: -0.25, en: 0.35 };
+        } else if (esHits > 0) {
           effectiveLang = "es";
-        } else if (esHits === 0 && enHits === 0) {
-          effectiveLang = "both";
-        } else if (enHits >= 1.5 && enScore > esScore * 1.40) {
+        } else if (enHits >= 1) {
           effectiveLang = "en";
-        } else if (esHits >= 1.5 && enHits >= 1.5 && Math.min(esScore, enScore) > Math.max(esScore, enScore) * 0.30) {
-          effectiveLang = "both";
-          langPrior = esScore >= enScore ? { es: 0.15, en: 0 } : { es: 0, en: 0.15 };
         } else {
-          effectiveLang = "es";
+          effectiveLang = "both";
+          langPrior = { es: 0.35, en: -0.25 };
         }
         if (effectiveLang !== langMode) {
           for (const pw of prelimWords) {
@@ -5565,6 +6598,31 @@
         if (!byLine.has(pw.lineIndex)) byLine.set(pw.lineIndex, []);
         byLine.get(pw.lineIndex).push(pw);
       }
+
+      // Detección de hoja de práctica de letras aisladas (ej. hoja 22: JJJJJJJJ -> J J J J J J J J)
+      let drillTotalGlyphs = 0;
+      let drillAdjPairs = 0;
+      let drillSameAdjPairs = 0;
+      let drillConfCoreGlyphs = 0;
+      for (const row of byLine.values()) {
+        const lItems = [];
+        for (const pw of row) {
+          const w = pw.dec.winner;
+          if (w && w.isConfirmed && w.isCore && w.word.length >= 3) drillConfCoreGlyphs += pw.validItems.length;
+          for (const it of pw.validItems) lItems.push(it);
+        }
+        lItems.sort((a, b) => a.box.x - b.box.x);
+        drillTotalGlyphs += lItems.length;
+        for (let k = 1; k < lItems.length; k++) {
+          drillAdjPairs++;
+          const c0 = lItems[k - 1].pred.topK?.[0]?.char || "";
+          const c1 = lItems[k].pred.topK?.[0]?.char || "";
+          if (c0 && c0 === c1) drillSameAdjPairs++;
+        }
+      }
+      const sameCharNeighborFrac = drillAdjPairs > 0 ? drillSameAdjPairs / drillAdjPairs : 0;
+      const confirmedCoreCharFrac = drillTotalGlyphs > 0 ? drillConfCoreGlyphs / drillTotalGlyphs : 0;
+      const isDrillPage = drillTotalGlyphs >= 25 && sameCharNeighborFrac >= 0.28 && confirmedCoreCharFrac < 0.22;
 
       const refinedPlans = [];
       for (const li of [...byLine.keys()].sort((a, b) => a - b)) {
@@ -5613,6 +6671,38 @@
         }
         lineItems.sort((a, b) => a.box.x - b.box.x);
 
+        // Hoja/renglón de práctica de letras aisladas: emitir cada glifo como token individual
+        const charCounts = new Map();
+        let lineSameAdj = 0;
+        for (let k = 0; k < lineItems.length; k++) {
+          const ch = lineItems[k].pred.topK?.[0]?.char || "";
+          if (ch) charCounts.set(ch, (charCounts.get(ch) || 0) + 1);
+          if (k > 0 && ch && ch === (lineItems[k - 1].pred.topK?.[0]?.char || "")) lineSameAdj++;
+        }
+        let maxDomChar = 0;
+        for (const cnt of charCounts.values()) if (cnt > maxDomChar) maxDomChar = cnt;
+        const domCharFrac = lineItems.length > 0 ? maxDomChar / lineItems.length : 0;
+        const sameLineNeighborFrac = lineItems.length >= 2 ? lineSameAdj / (lineItems.length - 1) : 0;
+        const confirmedCoreWordsOnLine = row.filter((pw) => pw.dec.winner?.isConfirmed && pw.dec.winner?.isCore && pw.dec.winner?.word.length >= 3).length;
+        const isDrillLine =
+          isDrillPage ||
+          (lineItems.length >= 5 && domCharFrac >= 0.58 && confirmedCoreWordsOnLine === 0 && sameLineNeighborFrac >= 0.45);
+        if (isDrillLine) {
+          for (const it of lineItems) {
+            const singleDec = this.decodeWord([it.pred], finalDecOpts);
+            refinedPlans.push({
+              lineIndex: li,
+              lineMedH: lh,
+              validItems: [it],
+              dec: singleDec,
+              hypSummary: null,
+              hypIdx: 0,
+              _isDrill: true,
+            });
+          }
+          continue;
+        }
+
         // Filtro PRE-Viterbi contra restos planos de renglón (ej. LLIIIIAIIIIIIIIIIII en hoja 13, LLLLLL en 08)
         if (lineItems.length >= 6) {
           let ilCnt = 0;
@@ -5644,6 +6734,7 @@
         }
 
         const viterbiParts = this.decodeLineViterbi(lineItems, lh, finalDecOpts, det);
+        const lineCandidates = [];
         for (const part of viterbiParts) {
           const cand = trimEdgePunctuation({
             lineIndex: li,
@@ -5677,8 +6768,10 @@
               }
             }
           }
-          refinedPlans.push(cand);
+          lineCandidates.push(cand);
         }
+        const refinedLine = this._refineLineFuzzyAndMerge(lineCandidates, lh, finalDecOpts, rejectedBoxes);
+        for (const cand of refinedLine) refinedPlans.push(cand);
       }
 
       // 8. Filtro de motas aisladas / bordes (limpia specks de amigos, cartel y bordes de mesa/dedos) + salida final
@@ -5687,6 +6780,32 @@
       for (const rp of refinedPlans) {
         if (!plansByLine.has(rp.lineIndex)) plansByLine.set(rp.lineIndex, []);
         plansByLine.get(rp.lineIndex).push(rp);
+      }
+
+      // Precomputar centros Y de renglones con palabras core confirmadas (Regla E) + conteo de renglones con palabra larga (Regla F)
+      const confirmedLineYs = [];
+      let confirmedLongWordLines = 0;
+      const keepGeoLabels = new Set(["LONG", "LAT", "SUR", "ESTE", "OESTE", "NORTE", "ROMA", "BSAS"]);
+      const stop1Set = new Set(["A", "Y", "O", "E", "I"]);
+      for (const lPlans of plansByLine.values()) {
+        const hasCore = lPlans.some((rp) => {
+          const w = rp.dec.winner;
+          return w && w.isConfirmed && w.isCore && w.word.length >= 3;
+        });
+        const hasLongAlpha = lPlans.some((rp) => {
+          const w = rp.dec.winner;
+          return w && w.isConfirmed && w.word.length >= 4 && /^[A-ZÑ]+$/.test(w.word);
+        });
+        if (hasLongAlpha) confirmedLongWordLines++;
+        if (!hasCore) continue;
+        let minY = workH, maxY = 0;
+        for (const rp of lPlans) {
+          for (const it of rp.validItems) {
+            if (it.box.y < minY) minY = it.box.y;
+            if (it.box.y + it.box.h > maxY) maxY = it.box.y + it.box.h;
+          }
+        }
+        if (maxY >= minY) confirmedLineYs.push((minY + maxY) * 0.5);
       }
 
       const filteredPlans = [];
@@ -5721,10 +6840,10 @@
         const nearTopBot = lineMinY < workH * 0.11 || lineMaxY > workH * 0.87;
         const nearAnyEdge = nearTopBot || lineMinX < workW * 0.08 || lineMaxX > workW * 0.92;
 
-        // Proteger renglones multi-escala reales confirmados por el Modelo 1 (ej. CON: WALDO HALEBIAN bajo BIOLOGIA gigante!)
+        // Proteger renglones multi-escala reales confirmados por Etapa 2/3 o Modelo 1 (ej. dígitos SUBE, H. G. WELLS, subtítulos EL HOMBRE!)
         // sin proteger motas/dedos en los bordes superior/inferior (ej. FEJ en amigos o dedos en 09)
         const protectedMultiScale =
-          Boolean(det) && !nearTopBot && lineGlyphs >= 4 && lineMeanDetReg >= 0.68 && lineMeanSim >= 0.64;
+          Boolean(det || usedStage3) && !nearTopBot && lineGlyphs >= 4 && lineMeanDetReg >= 0.68 && lineMeanSim >= 0.64;
 
         // Regla A: renglón diminuto (medH < 46% de dominantH, o maxH < 58% con <=6 glifos en bordes/baja sim) — limpia O M 2I A en amigos!
         const dropTinyLine =
@@ -5740,7 +6859,47 @@
           lineGlyphs === 1 &&
           (lineMaxH < pageMedH * 0.68 || lineMeanSim < 0.76 || nearAnyEdge);
 
-        if (dropTinyLine || dropSoloCharLine) {
+        // Regla E: renglón corto de <=2 glifos no confirmados aislado verticalmente (llaves/flechas/ruido geométrico en 08, 03, 01)
+        const lineMidY = (lineMinY + lineMaxY) * 0.5;
+        const dropIsolatedNoiseLine =
+          trimBorders &&
+          !isDrillPage &&
+          !hasCoreConfirmed &&
+          lineGlyphs <= 2 &&
+          lineMeanSim < 0.72 &&
+          confirmedLineYs.length > 0 &&
+          !confirmedLineYs.some((cy) => Math.abs(cy - lineMidY) <= pageMedH * 1.8);
+
+        // Regla F: renglón suelto de cálculos/fórmulas (ej. hoja 08: "I 3", "X 17 I", "E 7 V", "LI 2J E 8 E 9")
+        let dropMathScratchLine = false;
+        if (trimBorders && !isDrillPage && confirmedLongWordLines >= 2 && lineGlyphs <= 16) {
+          let hasProtWord = false;
+          let digitChars = 0;
+          let singleCharNonStopGlyphs = 0;
+          for (const rp of lPlans) {
+            const w = rp.dec.winner;
+            const wt = w?.word || "";
+            if (keepGeoLabels.has(wt) || (w && w.isConfirmed && wt.length >= 4 && /^[A-ZÑ]+$/.test(wt))) {
+              hasProtWord = true;
+              break;
+            }
+            for (let ci = 0; ci < wt.length; ci++) {
+              if (isDigitChar(wt[ci])) digitChars++;
+            }
+            if (rp.validItems.length === 1 && wt.length === 1 && !stop1Set.has(wt) && !isDigitChar(wt)) {
+              singleCharNonStopGlyphs++;
+            }
+          }
+          if (!hasProtWord) {
+            const tokCount = lPlans.length;
+            const avgTokLen = lineGlyphs / Math.max(1, tokCount);
+            const mathFrac = (digitChars + singleCharNonStopGlyphs) / Math.max(1, lineGlyphs);
+            dropMathScratchLine =
+              mathFrac >= 0.50 && (digitChars >= 2 || (tokCount >= 2 && avgTokLen <= 2.2 && lineMeanSim < 0.78));
+          }
+        }
+
+        if (dropTinyLine || dropSoloCharLine || dropIsolatedNoiseLine || dropMathScratchLine) {
           for (const rp of lPlans) {
             for (const it of rp.validItems) {
               rejectedBoxes.push({
@@ -5784,6 +6943,31 @@
                 bestCharSim: it.pred.bestCharSim,
               });
               continue;
+            }
+          }
+          // Regla D: token huérfano de 1 carácter débil aislado horizontalmente (símbolos/ruido matemático en 08, 03, 01)
+          if (trimBorders && !rp._isDrill && rp.validItems.length === 1 && w && !w.isConfirmed) {
+            const it = rp.validItems[0];
+            if ((it.pred.bestCharSim || 0) < 0.68) {
+              const gapLeft =
+                pi === 0
+                  ? Infinity
+                  : it.box.x - (lPlans[pi - 1].validItems[lPlans[pi - 1].validItems.length - 1].box.x + lPlans[pi - 1].validItems[lPlans[pi - 1].validItems.length - 1].box.w);
+              const gapRight =
+                pi === lPlans.length - 1
+                  ? Infinity
+                  : lPlans[pi + 1].validItems[0].box.x - (it.box.x + it.box.w);
+              if (gapLeft > lineMedH * 1.35 && gapRight > lineMedH * 1.35) {
+                rejectedBoxes.push({
+                  x: it.box.x,
+                  y: it.box.y,
+                  w: it.box.w,
+                  h: it.box.h,
+                  noiseSim: it.pred.noiseSim,
+                  bestCharSim: it.pred.bestCharSim,
+                });
+                continue;
+              }
             }
           }
           filteredPlans.push(rp);

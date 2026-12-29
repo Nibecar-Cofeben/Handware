@@ -75,6 +75,7 @@
   let photoImg = null;
   let currentObjectUrl = null;
   let photoRot = 0;
+  let manualRotLock = false;
   let rotatedCanvas = null;
   let displayCanvas = null; // workCanvas (ya auto-rotado/enderezado) o rotatedCanvas
   let binaryImgEl = null;
@@ -318,7 +319,7 @@
     const padY = 44;
     const maxRows = Math.max(...cols.map((c) => c.nodes.length), 1);
     const width = Math.max(320, padX * 2 + (cols.length - 1) * colGap + 40);
-    const height = Math.max(200, padY * 2 + (maxRows - 1) * rowGap + 24);
+    const height = Math.max(220, padY * 2 + (maxRows - 1) * rowGap + 44);
 
     svg.setAttribute("width", String(width));
     svg.setAttribute("height", String(height));
@@ -511,8 +512,9 @@
     if (procStage1 && procStage1Badge) {
       if (s1) {
         const bestDeg = (s1.autoRotCw || 0) * 90;
+        const v180Tag = s1.verified180 ? " · 180° verificado" : "";
         procStage1Badge.textContent = s1.usedNeural
-          ? `${bestDeg}° · deskew ${(s1.deskewDeg || 0).toFixed(1)}° · ${Math.round((s1.confidence || 0) * 100)}%`
+          ? `${bestDeg}° · deskew ${(s1.deskewDeg || 0).toFixed(1)}° · ${Math.round((s1.confidence || 0) * 100)}%${v180Tag}`
           : `${bestDeg}° · fallback Radon`;
         const probs = Array.isArray(s1.probs) && s1.probs.length === 4 ? s1.probs : [0, 0, 0, 0];
         const bars = probs
@@ -528,7 +530,7 @@
           .join("");
         procStage1.innerHTML = `
           <div class="orient-bars">${bars}</div>
-          <div class="stage-meta"><span>Tiempo: ${s1.elapsedMs} ms</span><span>Deskew fino (Radon ±29°): ${(s1.deskewDeg || 0).toFixed(1)}°</span></div>
+          <div class="stage-meta"><span>Tiempo: ${s1.elapsedMs} ms</span><span>Deskew fino (Radon ±44°): ${(s1.deskewDeg || 0).toFixed(1)}°</span></div>
         `;
       } else {
         procStage1Badge.textContent = "Omitida (zona manual / off)";
@@ -777,6 +779,7 @@
     isReading = true;
     queuedReadRoi = undefined;
     const mySeq = ++readSeq;
+    binaryImgEl = null;
     clearError();
     pendingRead = false;
     setStatus("loading", roi ? "Leyendo zona…" : "Leyendo hoja entera…");
@@ -792,7 +795,7 @@
         bigramWeight: Number(rangeBigram.value),
         langMode: selLang.value,
         maxDim: 2800,
-        autoOrient: chkAutoOrient.checked && !roi,
+        autoOrient: chkAutoOrient.checked && !roi && !manualRotLock,
         onProgress: (msg) => {
           if (mySeq === readSeq) setStatus("loading", msg);
         },
@@ -981,6 +984,7 @@
 
     photoImg = im;
     photoRot = 0;
+    manualRotLock = false;
     currentRoi = null;
     photoResult = null;
     binaryImgEl = null;
@@ -1204,11 +1208,11 @@
 
   btnRotatePhoto.addEventListener("click", () => {
     if (!photoImg) return;
-    // Si antes se auto-rotó, partir desde esa orientación actual
+    // Si antes se auto-rotó, partir desde esa orientación actual sin apagar el ajuste global Auto-orientar
     const extra = photoResult?.autoRotCw || 0;
     photoRot = (photoRot + extra + 1) % 4;
     currentRoi = null;
-    chkAutoOrient.checked = false; // respetar rotación manual del usuario
+    manualRotLock = true;
     buildRotatedCanvas();
     fitPhoto();
     runAutoRead(null);
@@ -1236,7 +1240,7 @@
     if (rotatedCanvas && engine.ready) runAutoRead(currentRoi);
   });
   photoChkLines.addEventListener("change", () => { if (rotatedCanvas && engine.ready) runAutoRead(currentRoi); });
-  chkAutoOrient.addEventListener("change", () => { if (rotatedCanvas && engine.ready) runAutoRead(currentRoi); });
+  chkAutoOrient.addEventListener("change", () => { manualRotLock = false; if (rotatedCanvas && engine.ready) runAutoRead(currentRoi); });
   selPolarity.addEventListener("change", () => { if (rotatedCanvas && engine.ready) runAutoRead(currentRoi); });
   selLang.addEventListener("change", () => { if (rotatedCanvas && engine.ready) runAutoRead(currentRoi); });
 

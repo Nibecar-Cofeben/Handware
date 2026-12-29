@@ -72,8 +72,13 @@ def crop_tight(im: np.ndarray) -> np.ndarray | None:
     return np.ascontiguousarray(im[y0:y1, x0:x1])
 
 
+WIDE_LABELS = {"M", "W", "Ñ", "ENYE", "H", "U", "A", "O", "G", "Q"}
+
+
 def load_glyph_pool():
     real_g, synth_g = [], []
+    wide_real_g, wide_synth_g = [], []
+    narrow_real_g = []
     lbl_file = DATASET_DIR / "labels.json"
     if lbl_file.exists():
         for it in json.loads(lbl_file.read_text(encoding="utf-8")):
@@ -84,14 +89,25 @@ def load_glyph_pool():
             if im is not None:
                 c = crop_tight(im)
                 if c is not None:
-                    real_g.append(c)
+                    lab = str(it.get("label", "")).upper()
+                    real_g.append((c, lab in WIDE_LABELS))
+                    if lab in WIDE_LABELS:
+                        wide_real_g.append((c, True))
+                    elif lab in ("I", "L", "1", "J"):
+                        narrow_real_g.append((c, False))
     if MINED_DIR.exists():
         for p in list(MINED_DIR.rglob("*.png"))[:1500]:
             im = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
             if im is not None:
                 c = crop_tight(im)
                 if c is not None:
-                    real_g.append(c)
+                    lab = p.parent.name.upper()
+                    is_w = lab in WIDE_LABELS
+                    real_g.append((c, is_w))
+                    if is_w:
+                        wide_real_g.append((c, True))
+                    elif lab in ("I", "L", "1", "J"):
+                        narrow_real_g.append((c, False))
     if SYNTH_DIR.exists():
         all_syn = list(SYNTH_DIR.rglob("*.png"))
         random.Random(42).shuffle(all_syn)
@@ -100,9 +116,17 @@ def load_glyph_pool():
             if im is not None:
                 c = crop_tight(im)
                 if c is not None:
-                    synth_g.append(c)
-    print(f"Splitter pool -> reales: {len(real_g)} | tipografias: {len(synth_g)}", flush=True)
-    return real_g, synth_g
+                    lab = p.parent.name.upper()
+                    is_w = lab in WIDE_LABELS
+                    synth_g.append((c, is_w))
+                    if is_w:
+                        wide_synth_g.append((c, True))
+    print(
+        f"Splitter pool -> reales: {len(real_g)} (anchas: {len(wide_real_g)}, finas: {len(narrow_real_g)}) | "
+        f"tipografias: {len(synth_g)} (anchas: {len(wide_synth_g)})",
+        flush=True,
+    )
+    return real_g, synth_g, wide_real_g, wide_synth_g, narrow_real_g
 
 
 def stamp_char_region(hm_reg: np.ndarray, x: int, y: int, w: int, h: int, g_res: np.ndarray):
@@ -125,7 +149,7 @@ def stamp_char_region(hm_reg: np.ndarray, x: int, y: int, w: int, h: int, g_res:
     put_gaussian(hm_reg, (x + w * 0.5) * 0.5, (y + h * 0.5) * 0.5, max(1.3, w * 0.19), max(1.6, h * 0.22), 1.0)
 
 
-def generate_strip_sheet(real_g: list[np.ndarray], synth_g: list[np.ndarray], seed: int):
+def generate_strip_sheet(real_g, synth_g, wide_real_g, wide_synth_g, narrow_real_g, seed: int):
     rng = random.Random(seed)
     H, W = STRIP_H, STRIP_W
     H2, W2 = H // 2, W // 2
@@ -135,6 +159,7 @@ def generate_strip_sheet(real_g: list[np.ndarray], synth_g: list[np.ndarray], se
     hm_aff = np.zeros((H2, W2), dtype=np.float32)
     m_valley = np.zeros((H2, W2), dtype=np.float32)
     m_space = np.zeros((H2, W2), dtype=np.float32)
+    m_anti_split = np.zeros((H2, W2), dtype=np.float32)
 
     # Fondo base neutro de hoja
     base_v = rng.randint(196, 240)
@@ -234,35 +259,65 @@ def generate_strip_sheet(real_g: list[np.ndarray], synth_g: list[np.ndarray], se
                 ex0 = rng.randint(10, W - 36)
                 cv2.rectangle(strip, (ex0, edge_y), (ex0 + rng.randint(8, 22), edge_y + 4), tuple(int(c) for c in ink), -1)
 
-        # Texto normalizado alrededor de 48 px (range 22..64 px)
-        char_h = rng.randint(22, min(band_h - 10, 64))
+        # Modo especial de tira: 12% práctica repetida (21/22), 8% título gigante fino con I angostas (09)
+        strip_mode = rng.choices(["normal", "drill", "giant_thin"], weights=[0.80, 0.12, 0.08])[0]
+        if strip_mode == "giant_thin":
+            char_h = rng.randint(52, min(band_h - 8, 68))
+        else:
+            char_h = rng.randint(22, min(band_h - 10, 64))
         y_base = (band_h - char_h) // 2 + rng.randint(-4, 4)
         slope = rng.uniform(-0.025, 0.025)
         x_cur = rng.randint(14, 52)
         pool = synth_g if (use_synth and synth_g) else real_g
+        wide_pool = wide_synth_g if (use_synth and wide_synth_g) else wide_real_g
 
-        n_words = rng.randint(2, 6)
+        def pick_glyph():
+            if wide_pool and rng.random() < 0.32:
+                return rng.choice(wide_pool)
+            return rng.choice(pool)
+
+        if strip_mode == "drill":
+            rep_g, rep_is_wide = pick_glyph()
+            n_words = rng.randint(8, 16)
+        elif strip_mode == "giant_thin":
+            n_words = 1
+        else:
+            n_words = rng.randint(2, 6)
+
         for wi in range(n_words):
-            w_len = rng.randint(2, 9)
+            if strip_mode == "drill":
+                w_len = 1
+            elif strip_mode == "giant_thin":
+                w_len = rng.randint(6, 10)
+            else:
+                w_len = rng.randint(2, 9)
             prev_box = None
             last_char_end = None
 
             for ci in range(w_len):
-                g = rng.choice(pool)
+                if strip_mode == "drill":
+                    g, is_wide = rep_g, rep_is_wide
+                elif strip_mode == "giant_thin" and narrow_real_g and rng.random() < 0.28:
+                    g, is_wide = rng.choice(narrow_real_g)
+                else:
+                    g, is_wide = pick_glyph()
                 gh0, gw0 = g.shape
                 ch_i = max(18, min(band_h - 6, int(round(char_h * rng.uniform(0.86, 1.12)))))
                 aspect = gw0 / max(1.0, gh0)
-                cw_i = max(8, min(int(ch_i * 1.48), int(round(ch_i * aspect * rng.uniform(0.86, 1.14)))))
+                asp_mult = rng.uniform(0.72, 1.10) if strip_mode == "normal" else rng.uniform(0.86, 1.12)
+                cw_i = max(7, min(int(ch_i * 1.48), int(round(ch_i * aspect * asp_mult))))
                 if x_cur + cw_i >= W - 10:
                     break
                 yj = max(2, min(band_h - ch_i - 2, int(round(y_base + x_cur * slope + rng.uniform(-char_h * 0.06, char_h * 0.06)))))
 
                 g_res = cv2.resize(g, (cw_i, ch_i), interpolation=cv2.INTER_AREA if ch_i < gh0 else cv2.INTER_LINEAR)
-                # Ocasionalmente adelgazar/engrosar trazo
-                if rng.random() < 0.25:
+                if strip_mode == "giant_thin":
+                    er = cv2.erode(g_res, np.ones((2, 2), np.uint8), iterations=1)
+                    if (er > 30).sum() > ch_i:
+                        g_res = er
+                elif rng.random() < 0.25:
                     k = np.ones((2, 2), np.uint8)
                     g_res = cv2.dilate(g_res, k, iterations=1) if rng.random() < 0.55 else cv2.erode(g_res, k, iterations=1)
-                # Simular rotura interna de trazo en letras multi-trazo (E, H, T, F, Ñ) -> sigue siendo 1 solo peak!
                 if cw_i >= 18 and ch_i >= 24 and rng.random() < 0.14:
                     gy_cut = rng.randint(ch_i // 4, (3 * ch_i) // 4)
                     g_res[gy_cut : gy_cut + 2, :] = 0
@@ -274,17 +329,31 @@ def generate_strip_sheet(real_g: list[np.ndarray], synth_g: list[np.ndarray], se
                     roi * (1.0 - alpha[..., None]) + ink[None, None, :] * alpha[..., None], 0, 255
                 ).astype(np.uint8)
 
-                # Coordenadas globales en la hoja empaquetada
                 gx0 = x_cur
                 gy0 = by0 + yj
                 stamp_char_region(hm_reg, gx0, gy0, cw_i, ch_i, g_res)
 
-                # Pico central ANGOSTO en X (separa letras pegadas!) y algo mas alto en Y
                 cx2 = (gx0 + cw_i * 0.5) * 0.5
                 cy2 = (gy0 + ch_i * 0.5) * 0.5
                 sx2 = max(0.85, min(3.4, cw_i * 0.115))
                 sy2 = max(1.05, min(4.8, ch_i * 0.145))
                 put_gaussian(hm_ctr, cx2, cy2, sx2, sy2, 1.0)
+
+                # Máscara anti-doble-pico en patas externas de letras anchas (M, W, Ñ, H, U, A, O, G, Q)
+                if (is_wide or cw_i >= ch_i * 0.82) and cw_i >= 16:
+                    ay0 = max(0, gy0 // 2)
+                    ay1 = min(H2, (gy0 + ch_i) // 2)
+                    lx0 = max(0, gx0 // 2)
+                    lx1 = min(W2, int(round((gx0 + cw_i * 0.25) * 0.5)))
+                    rx0 = max(0, int(round((gx0 + cw_i * 0.75) * 0.5)))
+                    rx1 = min(W2, (gx0 + cw_i) // 2)
+                    if ay1 > ay0:
+                        if lx1 > lx0:
+                            sub_m = hm_ctr[ay0:ay1, lx0:lx1] < 0.20
+                            m_anti_split[ay0:ay1, lx0:lx1][sub_m] = 1.0
+                        if rx1 > rx0:
+                            sub_m = hm_ctr[ay0:ay1, rx0:rx1] < 0.20
+                            m_anti_split[ay0:ay1, rx0:rx1][sub_m] = 1.0
 
                 cur_box = (gx0, gy0, cw_i, ch_i)
                 if prev_box is not None:
@@ -296,7 +365,6 @@ def generate_strip_sheet(real_g: list[np.ndarray], synth_g: list[np.ndarray], se
                     span_x = max(2.0, cx2 - pcx)
                     put_gaussian(hm_aff, ax, ay, max(1.2, span_x * 0.34), max(1.2, min(ph, ch_i) * 0.15), 1.0)
 
-                    # Mascara de VALLE inter-caracter (fuerza char_center = 0 entre dos letras pegadas!)
                     vx = int(round((px + pw + gx0) * 0.25))
                     vy0 = max(0, int(min(py, gy0) * 0.5))
                     vy1 = min(H2, int(max(py + ph, gy0 + ch_i) * 0.5))
@@ -306,23 +374,41 @@ def generate_strip_sheet(real_g: list[np.ndarray], synth_g: list[np.ndarray], se
                 prev_box = cur_box
                 last_char_end = gx0 + cw_i
 
-                # Kerning disgrafico: frecuente contacto/solapamiento (-0.16*h .. +0.20*h)
-                if rng.random() < 0.42:
-                    intra_gap = int(round(char_h * rng.uniform(-0.14, 0.04)))
+                if strip_mode == "drill":
+                    intra_gap = 0
+                elif rng.random() < 0.62:
+                    intra_gap = int(round(char_h * rng.uniform(-0.22, 0.02)))
+                    # 30% de pares pegados llevan puente horizontal de tinta de 1-2px (mientras m_valley fuerza el valle!)
+                    if ci + 1 < w_len and rng.random() < 0.30:
+                        by_br = max(2, min(band_h - 3, int(round(yj + ch_i * rng.uniform(0.25, 0.75)))))
+                        bx0 = max(0, x_cur + cw_i - 3)
+                        bx1 = min(W - 1, x_cur + cw_i + max(2, intra_gap) + 4)
+                        cv2.line(strip, (bx0, by_br), (bx1, by_br), tuple(int(c) for c in ink), rng.choice([1, 2]))
                 else:
-                    intra_gap = int(round(char_h * rng.uniform(0.05, 0.24)))
+                    intra_gap = int(round(char_h * rng.uniform(0.03, 0.22)))
                 x_cur += cw_i + intra_gap
 
-            # Espacio real entre palabras -> word_affinity = 0 (mascara m_space!)
-            word_gap = int(round(char_h * rng.uniform(0.36, 0.98)))
-            if last_char_end is not None and wi + 1 < n_words:
-                sx0 = max(0, (last_char_end + 3) // 2)
-                sx1 = min(W2, (x_cur + word_gap - 3) // 2)
-                sy0 = max(0, (by0 + y_base) // 2)
-                sy1 = min(H2, (by0 + y_base + char_h) // 2)
-                if sx1 > sx0 and sy1 > sy0:
-                    m_space[sy0:sy1, sx0:sx1] = 1.0
-            x_cur += word_gap
+            if strip_mode == "drill":
+                # Letras aisladas repetidas (21/22): incluso tocándose por barra superior, aff=0 y m_space=1!
+                word_gap = int(round(char_h * rng.uniform(-0.04, 0.36)))
+                if last_char_end is not None and wi + 1 < n_words:
+                    sx0 = max(0, (last_char_end - 1) // 2)
+                    sx1 = min(W2, max(sx0 + 1, (x_cur + max(2, word_gap) + 1) // 2))
+                    sy0 = max(0, (by0 + y_base) // 2)
+                    sy1 = min(H2, (by0 + y_base + char_h) // 2)
+                    if sx1 > sx0 and sy1 > sy0:
+                        m_space[sy0:sy1, sx0:sx1] = 1.0
+                x_cur += word_gap
+            else:
+                word_gap = int(round(char_h * rng.uniform(0.36, 0.98)))
+                if last_char_end is not None and wi + 1 < n_words:
+                    sx0 = max(0, (last_char_end + 3) // 2)
+                    sx1 = min(W2, (x_cur + word_gap - 3) // 2)
+                    sy0 = max(0, (by0 + y_base) // 2)
+                    sy1 = min(H2, (by0 + y_base + char_h) // 2)
+                    if sx1 > sx0 and sy1 > sy0:
+                        m_space[sy0:sy1, sx0:sx1] = 1.0
+                x_cur += word_gap
             if x_cur >= W - 26:
                 break
 
@@ -363,12 +449,12 @@ def generate_strip_sheet(real_g: list[np.ndarray], synth_g: list[np.ndarray], se
 
     rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
     x = np.ascontiguousarray(rgb.transpose(2, 0, 1))
-    y = np.stack([hm_reg, hm_ctr, hm_aff, m_valley, m_space], axis=0)
+    y = np.stack([hm_reg, hm_ctr, hm_aff, m_valley, m_space, m_anti_split], axis=0)
     return x, y
 
 
-def build_batch(pool, real_g, synth_g, seeds: list[int]):
-    pairs = list(pool.map(lambda s: generate_strip_sheet(real_g, synth_g, s), seeds))
+def build_batch(pool, real_g, synth_g, wide_real_g, wide_synth_g, narrow_real_g, seeds: list[int]):
+    pairs = list(pool.map(lambda s: generate_strip_sheet(real_g, synth_g, wide_real_g, wide_synth_g, narrow_real_g, s), seeds))
     return torch.from_numpy(np.stack([p[0] for p in pairs], 0)), torch.from_numpy(np.stack([p[1] for p in pairs], 0))
 
 
@@ -376,15 +462,16 @@ def splitter_loss(logits: torch.Tensor, pack: torch.Tensor) -> torch.Tensor:
     targets = pack[:, 0:3]
     m_valley = pack[:, 3:4]
     m_space = pack[:, 4:5]
+    m_anti_split = pack[:, 5:6]
     probs = torch.sigmoid(logits)
 
     bce = F.binary_cross_entropy_with_logits(logits, targets, reduction="none")
     pos_w = 1.0 + 4.5 * targets
     hard_neg_w = torch.where((targets < 0.05) & (probs > 0.12), torch.full_like(targets, 4.0), torch.ones_like(targets))
 
-    # Penalizacion de valle inter-caracter sobre char_center (canal 1)
+    # Penalizacion de valle inter-caracter (6x) + anti-doble-pico en letras anchas (3.5x) sobre char_center (canal 1)
     valley_w = torch.ones_like(targets)
-    valley_w[:, 1:2] = 1.0 + 5.0 * m_valley * (1.0 - targets[:, 1:2])
+    valley_w[:, 1:2] = 1.0 + (6.0 * m_valley + 3.5 * m_anti_split) * (1.0 - targets[:, 1:2])
 
     # Penalizacion de espacio real sobre word_affinity (canal 2)
     space_w = torch.ones_like(targets)
@@ -499,20 +586,21 @@ def main():
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--lr", type=float, default=2.2e-3)
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--reset-best", action="store_true")
     args = ap.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
     print(f"Entrenando HandwareSplitterNet en {device} (bf16={use_bf16}, ep={args.epochs}, st={args.steps}, bs={args.batch})", flush=True)
 
-    real_g, synth_g = load_glyph_pool()
+    real_g, synth_g, wide_real_g, wide_synth_g, narrow_real_g = load_glyph_pool()
     gen_pool = ThreadPoolExecutor(max_workers=6)
     prefetch_pool = ThreadPoolExecutor(max_workers=1)
 
     val_batches = []
     for vb in range(6):
         seeds = [600000 + vb * args.batch + k for k in range(args.batch)]
-        val_batches.append(build_batch(gen_pool, real_g, synth_g, seeds))
+        val_batches.append(build_batch(gen_pool, real_g, synth_g, wide_real_g, wide_synth_g, narrow_real_g, seeds))
 
     model = HandwareSplitterNet(base=36).to(device)
     print(f"Parametros letter_splitter: {sum(p.numel() for p in model.parameters()):,}", flush=True)
@@ -521,8 +609,9 @@ def main():
     if args.resume and SPL_CKPT.exists():
         ck = torch.load(SPL_CKPT, map_location="cpu", weights_only=False)
         model.load_state_dict(ck["state_dict"])
-        best_val = float(ck.get("val_loss", 1e9))
-        print(f"Reanudando desde {SPL_CKPT} (best_val={best_val:.4f})", flush=True)
+        if not args.reset_best:
+            best_val = float(ck.get("val_loss", 1e9))
+        print(f"Reanudando desde {SPL_CKPT} (best_val={'RESET' if args.reset_best else f'{best_val:.4f}'})", flush=True)
 
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs, eta_min=6e-5)
@@ -541,11 +630,11 @@ def main():
                 seed_cursor += args.batch
                 return s
 
-            fut = prefetch_pool.submit(build_batch, gen_pool, real_g, synth_g, next_seeds())
+            fut = prefetch_pool.submit(build_batch, gen_pool, real_g, synth_g, wide_real_g, wide_synth_g, narrow_real_g, next_seeds())
             for st in range(args.steps):
                 xc, yc = fut.result()
                 if st + 1 < args.steps:
-                    fut = prefetch_pool.submit(build_batch, gen_pool, real_g, synth_g, next_seeds())
+                    fut = prefetch_pool.submit(build_batch, gen_pool, real_g, synth_g, wide_real_g, wide_synth_g, narrow_real_g, next_seeds())
                 x = xc.to(device, non_blocking=True)
                 y = yc.to(device, non_blocking=True)
                 opt.zero_grad(set_to_none=True)

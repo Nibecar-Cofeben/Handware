@@ -33,9 +33,9 @@
     async detectRegions(workCanvas, opts = {}) {
       if (!this.ready || !this.session || !workCanvas) return null;
       const t0 = performance.now();
-      const maxSide = opts.maxSide ?? 768;
-      const thrReg = opts.thrReg ?? 0.24;
-      const thrKer = opts.thrKer ?? 0.26;
+      const maxSide = opts.maxSide ?? 704;
+      const thrReg = opts.thrReg ?? 0.16;
+      const thrKer = opts.thrKer ?? 0.17;
       const polarityOpt = opts.polarity ?? "auto";
       const isUserRoi = Boolean(opts.isUserRoi);
 
@@ -105,7 +105,7 @@
             if (y > 0 && lbl[idx - hmW] === 0 && srcMap[idx - hmW] >= thr) { lbl[idx - hmW] = id; q[tail++] = idx - hmW; }
             if (y + 1 < hmH && lbl[idx + hmW] === 0 && srcMap[idx + hmW] >= thr) { lbl[idx + hmW] = id; q[tail++] = idx + hmW; }
           }
-          if (cnt >= minPix && maxR >= 0.44) {
+          if (cnt >= minPix && maxR >= 0.36) {
             seeds.push(id);
           } else {
             for (let k = 0; k < tail; k++) lbl[q[k]] = -1;
@@ -118,7 +118,7 @@
       // Rescate de regiones fuertes sin nucleo (ej. titulos gigantes muy finos como HISTORIA en 09)
       const fallbackLbl = new Int32Array(hmPlane);
       for (let i = 0; i < hmPlane; i++) {
-        if (reg[i] < 0.48 || lbl[i] > 0 || fallbackLbl[i] !== 0) continue;
+        if (reg[i] < 0.42 || lbl[i] > 0 || fallbackLbl[i] !== 0) continue;
         let head = 0, tail = 0;
         let hasExisting = false;
         q[tail++] = i;
@@ -130,13 +130,13 @@
           if (reg[idx] > maxR) maxR = reg[idx];
           const y = (idx / hmW) | 0;
           const x = idx - y * hmW;
-          if (x > 0 && fallbackLbl[idx - 1] === 0 && reg[idx - 1] >= 0.42) { fallbackLbl[idx - 1] = 1; q[tail++] = idx - 1; }
-          if (x + 1 < hmW && fallbackLbl[idx + 1] === 0 && reg[idx + 1] >= 0.42) { fallbackLbl[idx + 1] = 1; q[tail++] = idx + 1; }
-          if (y > 0 && fallbackLbl[idx - hmW] === 0 && reg[idx - hmW] >= 0.42) { fallbackLbl[idx - hmW] = 1; q[tail++] = idx - hmW; }
-          if (y + 1 < hmH && fallbackLbl[idx + hmW] === 0 && reg[idx + hmW] >= 0.42) { fallbackLbl[idx + hmW] = 1; q[tail++] = idx + hmW; }
+          if (x > 0 && fallbackLbl[idx - 1] === 0 && reg[idx - 1] >= 0.36) { fallbackLbl[idx - 1] = 1; q[tail++] = idx - 1; }
+          if (x + 1 < hmW && fallbackLbl[idx + 1] === 0 && reg[idx + 1] >= 0.36) { fallbackLbl[idx + 1] = 1; q[tail++] = idx + 1; }
+          if (y > 0 && fallbackLbl[idx - hmW] === 0 && reg[idx - hmW] >= 0.36) { fallbackLbl[idx - hmW] = 1; q[tail++] = idx - hmW; }
+          if (y + 1 < hmH && fallbackLbl[idx + hmW] === 0 && reg[idx + hmW] >= 0.36) { fallbackLbl[idx + hmW] = 1; q[tail++] = idx + hmW; }
         }
         // Solo agregar si no toca ningun nucleo ya detectado
-        if (!hasExisting && tail >= 10 && maxR >= 0.56) {
+        if (!hasExisting && tail >= 10 && maxR >= 0.48) {
           const id = nextId++;
           for (let k = 0; k < tail; k++) lbl[q[k]] = id;
           seeds.push(id);
@@ -161,6 +161,33 @@
         if (x + 1 < hmW && finalLbl[idx + 1] === 0 && reg[idx + 1] >= thrReg) { finalLbl[idx + 1] = id; q[tail++] = idx + 1; }
         if (y > 0 && finalLbl[idx - hmW] === 0 && reg[idx - hmW] >= thrReg) { finalLbl[idx - hmW] = id; q[tail++] = idx - hmW; }
         if (y + 1 < hmH && finalLbl[idx + hmW] === 0 && reg[idx + hmW] >= thrReg) { finalLbl[idx + hmW] = id; q[tail++] = idx + hmW; }
+      }
+
+      // 2.5. Expansión horizontal corta de cola (hasta 6 px estrictamente x±1) para rescatar márgenes derechos sin fusionar renglones
+      {
+        const curFront = [];
+        for (let i = 0; i < hmPlane; i++) {
+          if (finalLbl[i] > 0) curFront.push(i);
+        }
+        let front = curFront;
+        for (let step = 0; step < 10 && front.length > 0; step++) {
+          const next = [];
+          for (let fi = 0; fi < front.length; fi++) {
+            const idx = front[fi];
+            const id = finalLbl[idx];
+            const y = (idx / hmW) | 0;
+            const x = idx - y * hmW;
+            if (x > 0 && finalLbl[idx - 1] === 0 && reg[idx - 1] >= 0.11) {
+              finalLbl[idx - 1] = id;
+              next.push(idx - 1);
+            }
+            if (x + 1 < hmW && finalLbl[idx + 1] === 0 && reg[idx + 1] >= 0.11) {
+              finalLbl[idx + 1] = id;
+              next.push(idx + 1);
+            }
+          }
+          front = next;
+        }
       }
 
       // 3. Agrupar estadisticas por region y mapear a workCanvas
@@ -220,7 +247,8 @@
         }
         if (borderLums.length < 10) return modelLightProb > 0.52 ? "light" : "dark";
         borderLums.sort((a, b) => a - b);
-        const borderMed = borderLums[borderLums.length >> 1];
+        const borderP25 = borderLums[Math.floor(borderLums.length * 0.25)];
+        const borderP75 = borderLums[Math.min(borderLums.length - 1, Math.floor(borderLums.length * 0.75))];
 
         const innerDark = [];
         const innerLight = [];
@@ -241,14 +269,20 @@
         innerDark.sort((a, b) => a - b);
         innerLight.sort((a, b) => a - b);
         const p15 = innerDark[Math.floor(innerDark.length * 0.15)];
+        const p50 = innerDark[innerDark.length >> 1];
         const p85 = innerLight[Math.min(innerLight.length - 1, Math.floor(innerLight.length * 0.85))];
 
-        // Guardia físico determinista: papel claro con trazos oscuros/bordó (ej. EL HOMBRE QUE NUNCA EXISTIÓ)
-        if (borderMed >= 130 && borderMed - p15 >= 28 && p85 - borderMed <= 26) {
+        const darkContrast = borderP75 - p15;
+        const lightContrast = p85 - borderP75;
+        const lightOverDarkBg = p85 - borderP25;
+
+        // Guardia físico bimodal (inmune a sombras locales Y a renglones blancos vecinos como FUMAR EN en cartel!):
+        // En texto oscuro sobre papel, la mediana interna p50 está pegada al papel p85 ((p85 - p50) << (p50 - p15)).
+        if (borderP75 >= 100 && darkContrast >= 32 && lightContrast <= 22 && p85 - p50 < (p50 - p15) * 0.72) {
           return "dark";
         }
-        // Guardia físico simétrico: fondo oscuro con letras claras/rojas (ej. 1984, LA GUERRA, cartel)
-        if (borderMed <= 105 && p85 - borderMed >= 28 && borderMed - p15 <= 26) {
+        // Simétrico: texto claro/rojo sobre fondo realmente oscuro (p50 pegada al fondo p15)
+        if (borderP25 <= 95 && lightContrast >= 30 && borderP25 - p15 <= 24 && p50 - p15 < (p85 - p50) * 0.72 && lightOverDarkBg >= 36) {
           return "light";
         }
         return modelLightProb > 0.52 ? "light" : "dark";
@@ -260,11 +294,16 @@
         const bhRaw = (st.maxY - st.minY + 1) * sy;
         if (st.cnt < 8 || bwRaw < 16 || bhRaw < 12) continue;
         const meanR = st.sumR / st.cnt;
-        if (meanR < 0.36 || st.maxR < 0.48) continue;
+        if (meanR < 0.28 || st.maxR < 0.42) continue;
 
-        // Padding generoso para no cortar acentos, ascendentes ni letras extremas de subtítulos/tarjetas
-        const padX = Math.max(8, Math.min(34, Math.round(bhRaw * (bwRaw > bhRaw * 1.8 ? 0.22 : 0.15))));
-        const padY = Math.max(4, Math.min(24, Math.round(bhRaw * 0.13)));
+        // Padding generoso para no cortar acentos, ascendentes ni letras extremas de subtítulos/márgenes derechos/títulos gigantes
+        const isGiantReg = bhRaw >= 120;
+        const padXCap = isGiantReg ? 84 : 48;
+        const padYCap = isGiantReg ? 72 : 24;
+        const padX = bwRaw > bhRaw * 1.8
+          ? Math.max(8, Math.min(padXCap, Math.round(bhRaw * 0.30)))
+          : Math.max(8, Math.min(isGiantReg ? 64 : 34, Math.round(bhRaw * (isGiantReg ? 0.22 : 0.15))));
+        const padY = Math.max(4, Math.min(padYCap, Math.round(bhRaw * (isGiantReg ? 0.20 : 0.13))));
         const x = Math.max(0, Math.floor(st.minX * sx) - padX);
         const y = Math.max(0, Math.floor(st.minY * sy) - padY);
         const x2 = Math.min(srcW, Math.ceil((st.maxX + 1) * sx) + padX);

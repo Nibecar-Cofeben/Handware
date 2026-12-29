@@ -256,7 +256,7 @@ def paste_glyph_run(
             gh0, gw0 = g.shape
             ch_i = max(9, int(round(char_h * rng.uniform(0.86, 1.12))))
             cw_i = max(5, min(int(ch_i * 1.45), int(round(ch_i * (gw0 / max(1.0, gh0)) * rng.uniform(0.88, 1.12)))))
-            if x + cw_i >= min(W - 4, max_x):
+            if x + cw_i >= min(W - 1, max_x):
                 break
             yj = int(round(y_top + (x - x_start) * slope + rng.uniform(-char_h * 0.06, char_h * 0.06)))
             if yj < 2 or yj + ch_i >= H - 2:
@@ -266,7 +266,7 @@ def paste_glyph_run(
                 er = cv2.erode(g_res, np.ones((3, 3), np.uint8), iterations=1)
                 if (er > 30).sum() > ch_i:
                     g_res = er
-            a_scale = rng.uniform(0.24, 0.52) if faint else rng.uniform(0.72, 1.0)
+            a_scale = rng.uniform(0.22, 0.48) if faint else rng.uniform(0.72, 1.0)
             alpha = (g_res.astype(np.float32) / 255.0) * a_scale
             roi = img[yj : yj + ch_i, x : x + cw_i].astype(np.float32)
             img[yj : yj + ch_i, x : x + cw_i] = np.clip(
@@ -282,7 +282,7 @@ def paste_glyph_run(
             word_spans.append((wx0, wy0, wx1, wy1))
         gap = int(round(char_h * rng.uniform(0.40, 0.85)))
         x += gap
-        if x >= min(W - 12, max_x - 8):
+        if x >= min(W - 2, max_x - 2):
             break
 
     if placed == 0 or max_bx <= min_x:
@@ -319,14 +319,67 @@ def draw_spiral(img: np.ndarray, rng: random.Random, side: str = "left"):
             cv2.ellipse(img, (W - 18, y), (11, 5), rng.randint(-10, 10), 0, 360, (30, 30, 35), 2, cv2.LINE_AA)
 
 
-def draw_printed_lowercase_exam(img: np.ndarray, fonts: list[str], rng: random.Random, with_wordsearch: bool = False):
-    """Dibuja texto impreso en minuscula (negativo: target = 0!) y opcional sopa de letras."""
+def draw_peeking_neighbor_page(img: np.ndarray, real_g: list[np.ndarray], rng: random.Random):
+    """Dibuja una hoja vecina asomando por arriba o una esquina inclinada (negativo: target = 0!)."""
+    H, W = img.shape[:2]
+    b = rng.randint(182, 232)
+    ink = np.array([rng.randint(25, 68)] * 3, dtype=np.float32)
+    kind = rng.choice(["top_band", "top_left_corner", "top_right_corner"])
+    if kind == "top_band":
+        bh = rng.randint(int(H * 0.10), int(H * 0.19))
+        poly = np.array([[0, 0], [W, 0], [W, bh + rng.randint(-12, 12)], [0, bh + rng.randint(-12, 12)]], np.int32)
+        patch = np.full((H, W, 3), (b, b, b - 4), dtype=np.uint8)
+        for ly in range(10, bh, rng.randint(16, 24)):
+            cv2.line(patch, (0, ly), (W, ly), (168, 165, 160), 1)
+        y = rng.randint(4, 16)
+        while y + 16 < bh - 2:
+            paste_glyph_run(patch, real_g, rng.randint(6, 40), y, rng.randint(12, 18), W - 8, ink, rng, n_words=rng.randint(3, 6))
+            y += rng.randint(18, 28)
+        mask = np.zeros((H, W), dtype=np.uint8)
+        cv2.fillPoly(mask, [poly], 255)
+        img[mask > 0] = patch[mask > 0]
+        cv2.polylines(img, [poly], True, (55, 52, 48), 3)
+    else:
+        cw = rng.randint(int(W * 0.24), int(W * 0.42))
+        ch = rng.randint(int(H * 0.14), int(H * 0.28))
+        if kind == "top_left_corner":
+            poly = np.array([[0, 0], [cw, 0], [0, ch]], np.int32)
+            tx0 = 4
+        else:
+            poly = np.array([[W - cw, 0], [W, 0], [W, ch]], np.int32)
+            tx0 = W - cw + 6
+        patch = np.full((H, W, 3), (b, b - 2, b - 6), dtype=np.uint8)
+        for y in range(6, ch - 8, rng.randint(18, 24)):
+            paste_glyph_run(patch, real_g, tx0, y, rng.randint(11, 16), min(W - 4, tx0 + cw - 10), ink, rng, n_words=rng.randint(2, 4))
+        mask = np.zeros((H, W), dtype=np.uint8)
+        cv2.fillPoly(mask, [poly], 255)
+        img[mask > 0] = patch[mask > 0]
+        cv2.polylines(img, [poly], True, (50, 48, 44), 3)
+
+
+def draw_printed_lowercase_exam(img: np.ndarray, fonts: list[str], rng: random.Random, with_wordsearch: bool = False, with_title: bool = True, with_teacher_marks: bool = True):
+    """Dibuja texto impreso en minuscula + encabezado negrita + marcas docentes (negativo: target = 0!) y opcional sopa de letras."""
     H, W = img.shape[:2]
     pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
     draw = ImageDraw.Draw(pil)
     fp = rng.choice(fonts)
-    f_body = get_font(fp, rng.randint(10, 15))
+    bold_cands = [f for f in fonts if "bd" in f.lower() or "b.ttf" in f.lower()]
+    fp_bd = rng.choice(bold_cands) if bold_cands else fp
+    f_title = get_font(fp_bd, rng.randint(13, 18))
+    f_sub = get_font(fp_bd, rng.randint(10, 13))
+    f_body = get_font(fp, rng.randint(10, 14))
     ink = (rng.randint(15, 55), rng.randint(15, 55), rng.randint(15, 65))
+    y = rng.randint(int(H * 0.14), int(H * 0.24))
+    if with_title:
+        titles = [
+            'Examen de Historia Unidad 2 "El Creciente Fértil"',
+            'Evaluación de Historia Unidad 1 - TEMA 1',
+            'Examen de Historia Unidad 3 "La Antigua Roma"',
+        ]
+        draw.text((rng.randint(16, 36), y), rng.choice(titles), fill=ink, font=f_title)
+        y += rng.randint(20, 28)
+        draw.text((rng.randint(16, 36), y), rng.choice(["TEMA 2", "TEMA 3", "A) Responder", "Indicar Verdadero o Falso"]), fill=ink, font=f_sub)
+        y += rng.randint(18, 24)
     lines = [
         "1. Lean con atención las siguientes consignas y respondan en forma completa.",
         "2. Expliquen por qué los gobernantes necesitaban funcionarios y administradores.",
@@ -337,16 +390,21 @@ def draw_printed_lowercase_exam(img: np.ndarray, fonts: list[str], rng: random.R
         "d) Las ciudades eliminaron completamente las diferencias sociales.",
         "e) Ninguna de las opciones anteriores es correcta.",
     ]
-    y = rng.randint(int(H * 0.16), int(H * 0.36))
-    for _ in range(rng.randint(6, 16)):
-        if y > H - 24:
+    for _ in range(rng.randint(7, 17)):
+        if y > H - 22:
             break
-        draw.text((rng.randint(18, 42), y), rng.choice(lines)[: rng.randint(36, 74)], fill=ink, font=f_body)
-        y += rng.randint(15, 24)
+        draw.text((rng.randint(18, 42), y), rng.choice(lines)[: rng.randint(36, 76)], fill=ink, font=f_body)
+        if with_teacher_marks and rng.random() < 0.22:
+            tx = rng.randint(int(W * 0.65), W - 44)
+            tcol = rng.choice([(45, 130, 55), (60, 60, 65)])
+            draw.line([(tx, y + 7), (tx + 5, y + 12), (tx + 14, y + 1)], fill=tcol, width=2)
+            if rng.random() < 0.45:
+                draw.text((tx + 17, y), rng.choice(["2/2", "3/3", "(2)"]), fill=tcol, font=f_sub)
+        y += rng.randint(14, 22)
 
     if with_wordsearch and y < H - 150:
         gx0 = rng.randint(18, 48)
-        gy0 = rng.randint(int(H * 0.25), max(int(H * 0.26), H - 180))
+        gy0 = rng.randint(int(H * 0.28), max(int(H * 0.29), H - 175))
         cell = rng.randint(15, 21)
         cols = min(16, (W - gx0 - 18) // cell)
         rows = min(10, (H - gy0 - 18) // cell)
@@ -357,8 +415,7 @@ def draw_printed_lowercase_exam(img: np.ndarray, fonts: list[str], rng: random.R
                     draw.rectangle([gx0 + c * cell, gy0 + r * cell, gx0 + (c + 1) * cell, gy0 + (r + 1) * cell], fill=(125, 235, 140))
                 draw.text((gx0 + c * cell + 3, gy0 + r * cell + 1), rng.choice("ABCDEFGHIJKLMNÑOPQRSTUVWXYZ"), fill=ink, font=fg)
         draw.rectangle([gx0, gy0, gx0 + cols * cell, gy0 + rows * cell], outline=ink, width=2)
-        # Cruz verde gigante de docente sobre la sopa de letras
-        if rng.random() < 0.7:
+        if rng.random() < 0.72:
             draw.line([(gx0 + 10, gy0 + 10), (gx0 + cols * cell - 10, gy0 + rows * cell - 10)], fill=(45, 185, 70), width=5)
             draw.line([(gx0 + cols * cell - 10, gy0 + 10), (gx0 + 10, gy0 + rows * cell - 10)], fill=(45, 185, 70), width=5)
 
@@ -395,15 +452,14 @@ def generate_scene(real_g, synth_g, hn_imgs, fonts, noise_bank, size: int, seed:
 
     stype = rng.choices(
         ["pure_neg", "dense_hw", "table_or_math", "faint_or_cover", "sign_or_poster", "exam_with_name", "sheet_on_clutter"],
-        weights=[0.18, 0.25, 0.14, 0.13, 0.12, 0.08, 0.10],
+        weights=[0.19, 0.23, 0.13, 0.16, 0.09, 0.14, 0.06],
     )[0]
 
     # 1. ESCENA 100% NEGATIVA (target = 0 en todos los canales)
     if stype == "pure_neg":
-        mode = rng.choices(["hn_patch", "empty_paper_diag", "lowercase_exam"], weights=[0.60, 0.22, 0.18])[0]
+        mode = rng.choices(["hn_patch", "empty_paper_diag", "lowercase_exam", "exam_only"], weights=[0.52, 0.18, 0.14, 0.16])[0]
         if mode == "hn_patch":
             img = paste_hn_background(S, hn_imgs, rng)
-            # Pegar distractores extra (parches)
             if rng.random() < 0.45 and hn_imgs:
                 p2 = paste_hn_background(S // 2, hn_imgs, rng)
                 x0, y0 = rng.randint(0, S // 2), rng.randint(0, S // 2)
@@ -422,10 +478,18 @@ def generate_scene(real_g, synth_g, hn_imgs, fonts, noise_bank, size: int, seed:
                     cv2.line(img, (cx - 45, cy - 30), (cx + 45, cy + 30), col, 2)
                 else:
                     cv2.circle(img, (cx, cy), rng.randint(18, 52), col, 2)
+        elif mode == "exam_only":
+            b = rng.randint(172, 244)
+            img = np.full((S, S, 3), (b, b, b), dtype=np.uint8)
+            draw_printed_lowercase_exam(img, fonts, rng, with_wordsearch=False, with_title=True, with_teacher_marks=True)
+            if rng.random() < 0.7:
+                cv2.circle(img, (rng.randint(S // 2, S - 60), rng.randint(36, 78)), 22, (55, 145, 65), 2)
+            if rng.random() < 0.5:
+                apply_multiplicative_shadow(img, rng)
         else:
             b = rng.randint(208, 246)
             img = np.full((S, S, 3), (b, b, b), dtype=np.uint8)
-            draw_printed_lowercase_exam(img, fonts, rng, with_wordsearch=rng.random() < 0.65)
+            draw_printed_lowercase_exam(img, fonts, rng, with_wordsearch=rng.random() < 0.65, with_title=True, with_teacher_marks=True)
         img = add_lighting_grain(img, noise_bank, rng, amp=rng.uniform(10, 34), sigma=rng.uniform(2, 6))
         rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
         return np.ascontiguousarray(rgb.transpose(2, 0, 1)), np.stack([hm_reg, hm_ker, hm_pol], axis=0)
@@ -491,30 +555,36 @@ def generate_scene(real_g, synth_g, hn_imgs, fonts, noise_bank, size: int, seed:
     elif stype == "exam_with_name":
         b = rng.randint(140, 246)
         img = np.full((S, S, 3), (b, b, b), dtype=np.uint8)
-        draw_printed_lowercase_exam(img, fonts, rng, with_wordsearch=rng.random() < 0.50)
-        ink = np.array([rng.randint(18, 78)] * 3, dtype=np.float32)
-        # Etiqueta impresa justo a la izquierda del nombre manuscrito (10, 19!)
-        ny = rng.randint(28, 86)
+        draw_printed_lowercase_exam(img, fonts, rng, with_wordsearch=rng.random() < 0.45, with_title=True, with_teacher_marks=True)
+        ink = np.array([rng.randint(18, 82)] * 3, dtype=np.float32)
+        ny = rng.randint(28, 76)
         lbl_txt = rng.choice(["Nombre y Apellido:", "Apellido:", "Nombre:"])
         pil_n = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
         dn = ImageDraw.Draw(pil_n)
         fl = get_font(rng.choice(fonts), rng.randint(11, 15))
-        lx0 = rng.randint(18, 70)
+        lx0 = rng.randint(16, 68)
         dn.text((lx0, ny + 4), lbl_txt, fill=(30, 30, 35), font=fl)
+        if rng.random() < 0.60:
+            dn.text((lx0, ny + 26), f"Fecha: {rng.randint(1,28):02d}/{rng.randint(1,12):02d}/2026", fill=(32, 32, 38), font=fl)
         img[:] = cv2.cvtColor(np.array(pil_n), cv2.COLOR_RGB2BGR)
-        nx = lx0 + int(len(lbl_txt) * 7.2) + rng.randint(4, 18)
-        # Nombre manuscrito en imprenta mayuscula -> UNIQUE TARGET=1!
-        span = paste_glyph_run(img, real_g, nx, ny, rng.randint(12, 24), S - 28, ink, rng, n_words=rng.randint(2, 3), faint=rng.random() < 0.35)
+        nx = lx0 + int(len(lbl_txt) * 7.2) + rng.randint(4, 16)
+        # Nombre manuscrito en imprenta mayuscula (faint/sombreado frecuente!) -> UNIQUE TARGET=1!
+        span = paste_glyph_run(img, real_g, nx, ny, rng.randint(13, 24), S - 10, ink, rng, n_words=rng.randint(2, 3), faint=rng.random() < 0.55)
         if span:
             stamp_text_span(hm_reg, hm_ker, hm_pol, *span, is_light=False)
-        # Opcional marca verde de docente ("10", tilde) -> target = 0!
+        # 40%: renglón manuscrito sobreescrito sobre línea impresa (19!) -> TARGET = 0!
+        if rng.random() < 0.40:
+            oy = rng.randint(int(S * 0.34), int(S * 0.52))
+            paste_glyph_run(img, real_g, rng.randint(18, 42), oy, rng.randint(11, 17), S - 16, ink, rng, n_words=rng.randint(4, 7), faint=True)
+        # 35%: hoja vecina asomando arriba (10!) -> TARGET = 0!
+        if rng.random() < 0.35:
+            draw_peeking_neighbor_page(img, real_g, rng)
         if rng.random() < 0.65:
             cv2.circle(img, (rng.randint(S // 2, S - 70), rng.randint(45, 95)), 24, (55, 165, 70), 2)
-        # Franja madera abajo/derecha
         if rng.random() < 0.55:
             wood = (55, 92, 138)
             img[:, S - rng.randint(36, 68) :] = wood
-        if rng.random() < 0.55:
+        if rng.random() < 0.70:
             apply_multiplicative_shadow(img, rng)
 
     # 4. HOJA / TARJETA SOBRE FONDO CLUTTER (sabana, frazada, mesa real -> target=0 en el fondo!)
@@ -567,13 +637,13 @@ def generate_scene(real_g, synth_g, hn_imgs, fonts, noise_bank, size: int, seed:
             for _ in range(rng.randint(1, 3)):
                 cv2.ellipse(img, (rng.randint(80, S - 80), S - 10), (rng.randint(26, 48), rng.randint(18, 34)), rng.randint(-18, 18), 0, 360, skin, -1)
 
-        is_faint = (stype == "faint_or_cover" and rng.random() < 0.62)
+        is_faint = (stype == "faint_or_cover" and rng.random() < 0.72)
         is_cover = (stype == "faint_or_cover" and not is_faint)
         if is_faint:
-            iv = int(round(b * rng.uniform(0.45, 0.72)))
+            iv = int(round(b * rng.uniform(0.45, 0.74)))
             ink = np.array([iv, iv, iv], dtype=np.float32)
         else:
-            ink_kind = rng.choices(["black", "blue", "pencil"], weights=[0.52, 0.22, 0.26])[0]
+            ink_kind = rng.choices(["black", "blue", "pencil"], weights=[0.50, 0.22, 0.28])[0]
             if ink_kind == "black":
                 v = rng.randint(8, max(18, int(b * 0.28)))
                 ink = np.array([v, v, v], dtype=np.float32)
@@ -586,69 +656,106 @@ def generate_scene(real_g, synth_g, hn_imgs, fonts, noise_bank, size: int, seed:
         if is_cover:
             # Portada multi-escala (HISTORIA gigante + 2-4 lineas chicas abajo)
             y0 = rng.randint(48, 86)
-            span_big = paste_glyph_run(img, real_g, rng.randint(48, 86), y0, rng.randint(72, 112), S - 24, ink, rng, n_words=1)
+            span_big = paste_glyph_run(img, real_g, rng.randint(48, 86), y0, rng.randint(72, 112), S - 12, ink, rng, n_words=1)
             if span_big:
                 stamp_text_span(hm_reg, hm_ker, hm_pol, *span_big, is_light=False)
             y = y0 + rng.randint(125, 155)
             for _ in range(rng.randint(2, 4)):
                 if y + 32 >= S - 64:
                     break
-                span = paste_glyph_run(img, real_g, rng.randint(70, 150), y, rng.randint(18, 28), S - 36, ink, rng, n_words=rng.randint(1, 3))
+                span = paste_glyph_run(img, real_g, rng.randint(70, 150), y, rng.randint(18, 28), S - 24, ink, rng, n_words=rng.randint(1, 3))
                 if span:
                     stamp_text_span(hm_reg, hm_ker, hm_pol, *span, is_light=False)
                 y += rng.randint(36, 52)
         elif stype == "table_or_math":
-            # Tabla de 2/3 columnas (incluye cramped 9..15px como hoja 01!) + cajas + flechas + llaves
-            mid_x = S // 2 + rng.randint(-30, 30)
-            y = rng.randint(28, 56)
-            ch = rng.randint(9, 20)
-            n_rows = rng.randint(6, 16)
-            col_top = y - 10
-            for ri in range(n_rows):
-                if y + ch >= S - 46:
-                    break
-                s1 = paste_glyph_run(img, real_g, 24, y, ch, mid_x - 10, ink, rng, n_words=rng.randint(1, 4))
-                if s1:
-                    stamp_text_span(hm_reg, hm_ker, hm_pol, *s1, is_light=False)
-                    if ri < 3 and rng.random() < 0.72:
-                        cv2.rectangle(img, (s1[0] - 4, s1[1] - 3), (s1[2] + 4, s1[3] + 3), (rng.randint(30, 80), rng.randint(30, 120), rng.randint(120, 210)), 2)
-                s2 = paste_glyph_run(img, real_g, mid_x + 10, y, ch, S - 18, ink, rng, n_words=rng.randint(1, 4))
-                if s2:
-                    stamp_text_span(hm_reg, hm_ker, hm_pol, *s2, is_light=False)
-                if rng.random() < 0.45:
-                    cv2.line(img, (18, y + ch + 4), (S - 18, y + ch + 4), (50, 50, 55), 1)
-                y += int(round(ch * rng.uniform(1.28, 1.85)))
-            cv2.line(img, (mid_x, col_top), (mid_x, min(S - 36, y)), (40, 40, 45), 2)
-            if y < S - 80:
-                cv2.rectangle(img, (70, y + 14), (170, min(S - 18, y + 72)), (40, 40, 45), 2)
-                cv2.arrowedLine(img, (175, y + 40), (260, y + 40), (40, 40, 45), 2)
-                cv2.circle(img, (310, min(S - 36, y + 42)), 26, (40, 40, 45), 2)
+            edge_to_edge = rng.random() < 0.55
+            mx_right = S - rng.randint(1, 6) if edge_to_edge else S - 16
+            if rng.random() < 0.55:
+                # Escena estilo hoja 08: encabezados/palabras reales (target=1) + bloques de cálculos/llaves/fracciones/flechas (target=0!)
+                y = rng.randint(28, 56)
+                ch = rng.randint(14, 21)
+                for _ in range(rng.randint(4, 7)):
+                    if y + ch >= S - 80:
+                        break
+                    s1 = paste_glyph_run(img, real_g, rng.randint(6, 36), y, ch, int(S * 0.58), ink, rng, n_words=rng.randint(2, 4))
+                    if s1:
+                        stamp_text_span(hm_reg, hm_ker, hm_pol, *s1, is_light=False)
+                    bx = rng.randint(int(S * 0.50), int(S * 0.68))
+                    col_m = (rng.randint(20, 65), rng.randint(20, 65), rng.randint(20, 75))
+                    cv2.putText(img, "{", (bx, y + ch + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.9, col_m, 2, cv2.LINE_AA)
+                    cv2.putText(img, f"{rng.randint(1,9)}.{rng.randint(0,9)}={rng.randint(10,30)}", (bx + 16, y + 6), cv2.FONT_HERSHEY_SIMPLEX, 0.42, col_m, 1, cv2.LINE_AA)
+                    cv2.putText(img, f"0.{rng.randint(1,9)}=X", (bx + 16, y + ch + 6), cv2.FONT_HERSHEY_SIMPLEX, 0.42, col_m, 1, cv2.LINE_AA)
+                    fx0 = min(S - 54, bx + 92)
+                    cv2.line(img, (fx0, y + ch // 2), (fx0 + 44, y + ch // 2), col_m, 2)
+                    cv2.arrowedLine(img, (fx0 + 46, y + ch // 2), (min(S - 8, fx0 + 78), y + ch // 2), col_m, 2)
+                    cv2.rectangle(img, (bx + 8, y + ch + 14), (min(S - 12, bx + 84), min(S - 8, y + ch + 34)), (50, 50, 175), 2)
+                    y += rng.randint(58, 78)
+            else:
+                mid_x = S // 2 + rng.randint(-30, 30)
+                y = rng.randint(28, 56)
+                ch = rng.randint(9, 20)
+                n_rows = rng.randint(6, 16)
+                col_top = y - 10
+                for ri in range(n_rows):
+                    if y + ch >= S - 46:
+                        break
+                    s1 = paste_glyph_run(img, real_g, rng.randint(2, 24), y, ch, mid_x - 10, ink, rng, n_words=rng.randint(1, 4))
+                    if s1:
+                        stamp_text_span(hm_reg, hm_ker, hm_pol, *s1, is_light=False)
+                        if ri < 3 and rng.random() < 0.72:
+                            cv2.rectangle(img, (s1[0] - 4, s1[1] - 3), (s1[2] + 4, s1[3] + 3), (rng.randint(30, 80), rng.randint(30, 120), rng.randint(120, 210)), 2)
+                    s2 = paste_glyph_run(img, real_g, mid_x + 10, y, ch, mx_right, ink, rng, n_words=rng.randint(1, 4))
+                    if s2:
+                        stamp_text_span(hm_reg, hm_ker, hm_pol, *s2, is_light=False)
+                    if rng.random() < 0.45:
+                        cv2.line(img, (18, y + ch + 4), (S - 18, y + ch + 4), (50, 50, 55), 1)
+                    y += int(round(ch * rng.uniform(1.28, 1.85)))
+                cv2.line(img, (mid_x, col_top), (mid_x, min(S - 36, y)), (40, 40, 45), 2)
+                if y < S - 80:
+                    cv2.rectangle(img, (70, y + 14), (170, min(S - 18, y + 72)), (40, 40, 45), 2)
+                    cv2.arrowedLine(img, (175, y + 40), (260, y + 40), (40, 40, 45), 2)
+                    cv2.circle(img, (310, min(S - 36, y + 42)), 26, (40, 40, 45), 2)
         else:
-            # 50% cramped_portrait_dense (9..15px, 22-34 lineas muy juntas -> 16/13/01!) + 50% normal (14..24px)
+            # Escritura borde a borde (55% llega a x=0..14 y S-1..S-6!) + resaltador neón horiz/vert
+            edge_to_edge = rng.random() < 0.55
             is_cramped = (rng.random() < 0.52 and not is_faint)
             if is_cramped:
                 ch = rng.randint(9, 15)
                 y = rng.randint(14, 34)
                 line_mult = (1.12, 1.44)
-                max_words = (4, 8)
+                max_words = (4, 9)
             else:
                 ch = rng.randint(13, 24)
                 y = rng.randint(24, 52)
                 line_mult = (1.32, 1.78)
-                max_words = (3, 6)
+                max_words = (3, 7)
+            if rng.random() < 0.25:
+                # Resaltador neón vertical cruzando varios renglones (13/15/18!)
+                ov = img.copy()
+                hl = rng.choice([(85, 235, 130), (95, 240, 240)])
+                hx0 = rng.randint(int(S * 0.20), int(S * 0.85))
+                cv2.rectangle(ov, (hx0, rng.randint(12, 48)), (min(S - 1, hx0 + rng.randint(18, 42)), S - rng.randint(18, 60)), hl, -1)
+                cv2.addWeighted(ov, 0.30, img, 0.70, 0, img)
             while y + ch < S - 24:
-                if rng.random() < 0.24:
+                if rng.random() < 0.28:
                     ov = img.copy()
                     hl = rng.choice([(85, 235, 130), (95, 240, 240)])
-                    cv2.rectangle(ov, (20, max(0, y - 2)), (rng.randint(S // 2, S - 18), min(S - 1, y + ch + 3)), hl, -1)
+                    hx0 = rng.randint(0, 40) if edge_to_edge else 20
+                    cv2.rectangle(ov, (hx0, max(0, y - 2)), (rng.randint(S // 2, S - 2), min(S - 1, y + ch + 3)), hl, -1)
                     cv2.addWeighted(ov, 0.34, img, 0.66, 0, img)
-                span = paste_glyph_run(img, real_g, rng.randint(16, 48), y, ch, S - 16, ink, rng, n_words=rng.randint(*max_words), faint=is_faint)
+                xs = rng.randint(0, 14) if edge_to_edge else rng.randint(16, 48)
+                mx_r = S - rng.randint(1, 6) if edge_to_edge else S - 14
+                span = paste_glyph_run(img, real_g, xs, y, ch, mx_r, ink, rng, n_words=rng.randint(*max_words), faint=is_faint)
                 if span:
                     stamp_text_span(hm_reg, hm_ker, hm_pol, *span, is_light=False)
                 y += int(round(ch * rng.uniform(*line_mult)))
 
-        # Sombra REALISTA multiplicativa (65% de hojas positivas -> 16, 07, 13, 20!)
-        if rng.random() < 0.68:
+        # Distractor de hoja vecina asomando (10, 16, 20!) -> TARGET = 0!
+        if rng.random() < 0.35:
+            draw_peeking_neighbor_page(img, real_g, rng)
+
+        # Sombra REALISTA multiplicativa (72% de hojas positivas, más fuerte en faint -> 06, 07, 16, 20!)
+        if is_faint or rng.random() < 0.72:
             apply_multiplicative_shadow(img, rng)
 
     # Inclinacion residual (hasta ±14 deg para cubrir hojas curvadas como 16!)
@@ -781,6 +888,7 @@ def main():
     ap.add_argument("--size", type=int, default=512)
     ap.add_argument("--lr", type=float, default=2.0e-3)
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--reset-best", action="store_true")
     ap.add_argument("--eval-only", action="store_true")
     args = ap.parse_args()
 
@@ -810,8 +918,9 @@ def main():
     if args.resume and REG_CKPT.exists():
         ck = torch.load(REG_CKPT, map_location="cpu", weights_only=False)
         model.load_state_dict(ck["state_dict"])
-        best_val = float(ck.get("val_loss", 1e9))
-        print(f"Reanudando desde {REG_CKPT} (best_val={best_val:.4f})", flush=True)
+        if not args.reset_best:
+            best_val = float(ck.get("val_loss", 1e9))
+        print(f"Reanudando desde {REG_CKPT} (best_val={'RESET' if args.reset_best else f'{best_val:.4f}'})", flush=True)
 
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs, eta_min=6e-5)
