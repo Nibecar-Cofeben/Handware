@@ -1,0 +1,84 @@
+{
+  "version": 7,
+  "arch": "coord_se_maxpool_v7_96",
+  "image_size": 96,
+  "emb_dim": 128,
+  "best_epoch": 60,
+  "num_classes": 38,
+  "params": 731103,
+  "training_seconds": 548.2,
+  "val_top1": 0.9055,
+  "val_top3": 0.9805,
+  "val_top5": 0.9902,
+  "val_top1_incl_noise": 0.9055,
+  "val_false_noise_real": 0.0,
+  "val_stress_top1": 0.8567,
+  "val_stress_top3": 0.9674,
+  "val_unseen_serif_top1": 0.9595,
+  "val_unseen_serif_top3": 1.0,
+  "val_synth_top1": 0.9932,
+  "val_noise_acc": 0.9832,
+  "val_noise_argmax": 0.9832,
+  "top_confusions": [
+    {
+      "true": "W",
+      "pred": "M",
+      "count": 1
+    },
+    {
+      "true": "V",
+      "pred": "X",
+      "count": 1
+    },
+    {
+      "true": "R",
+      "pred": "B",
+      "count": 1
+    },
+    {
+      "true": "O",
+      "pred": "D",
+      "count": 1
+    },
+    {
+      "true": "Z",
+      "pred": "2",
+      "count": 1
+    },
+    {
+      "true": "G",
+      "pred": "6",
+      "count": 1
+    },
+    {
+      "true": "P",
+      "pred": "A",
+      "count": 1
+    },
+    {
+      "true": "E",
+      "pred": "S",
+      "count": 1
+    },
+    {
+      "true": "1",
+      "pred": "6",
+      "count": 1
+    },
+    {
+      "true": "8",
+      "pred": "B",
+      "count": 1
+    },
+    {
+      "true": "D",
+      "pred": "U",
+      "count": 1
+    },
+    {
+      "true": "9",
+      "pred": "P",
+      "count": 1
+    }
+  ]
+}

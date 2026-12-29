@@ -1,0 +1,387 @@
+{
+  "meta": {
+    "timestamp": "2026-12-28T03:03:43.401Z",
+    "appUrl": "http://127.0.0.1:8770/",
+    "uiOpts": {
+      "thresholdC": 9,
+      "removeLines": true,
+      "polarity": "auto",
+      "topK": 4,
+      "beamWidth": 70,
+      "bigramWeight": 0.35,
+      "langMode": "es",
+      "maxDim": 2200,
+      "autoOrient": true
+    },
+    "engineInfo": {
+      "classes": 38,
+      "esDict": 650401,
+      "enDict": 45816,
+      "minCharSim": 0.43,
+      "softmaxScale": 10.2
+    },
+    "consoleErrors": 0,
+    "suiteElapsedMs": 151083
+  },
+  "summary": {
+    "primary_handwritten_plus_real": {
+      "count": 5,
+      "orient_acc": 1.0,
+      "orient_ok_str": "5/5",
+      "mean_cer": 0.3733,
+      "mean_cer_nospace": 0.3045,
+      "mean_raw_top1_cer_nospace": 0.3216,
+      "mean_wer": 1.1177,
+      "mean_kw_exact": 0.4354,
+      "mean_kw_ed1": 0.5098,
+      "mean_kw_glued": 0.5736,
+      "mean_sim": 0.8515,
+      "mean_elapsed_ms": 29096.6,
+      "total_elapsed_ms": 145483
+    },
+    "all": {
+      "count": 5,
+      "orient_acc": 1.0,
+      "orient_ok_str": "5/5",
+      "mean_cer": 0.3733,
+      "mean_cer_nospace": 0.3045,
+      "mean_raw_top1_cer_nospace": 0.3216,
+      "mean_wer": 1.1177,
+      "mean_kw_exact": 0.4354,
+      "mean_kw_ed1": 0.5098,
+      "mean_kw_glued": 0.5736,
+      "mean_sim": 0.8515,
+      "mean_elapsed_ms": 29096.6,
+      "total_elapsed_ms": 145483
+    },
+    "by_category": {
+      "handwritten_page": {
+        "count": 4,
+        "orient_acc": 1.0,
+        "orient_ok_str": "4/4",
+        "mean_cer": 0.4067,
+        "mean_cer_nospace": 0.339,
+        "mean_raw_top1_cer_nospace": 0.3543,
+        "mean_wer": 1.2582,
+        "mean_kw_exact": 0.2943,
+        "mean_kw_ed1": 0.3872,
+        "mean_kw_glued": 0.467,
+        "mean_sim": 0.8539,
+        "mean_elapsed_ms": 34337.0,
+        "total_elapsed_ms": 137348
+      },
+      "real_photo": {
+        "count": 1,
+        "orient_acc": 1.0,
+        "orient_ok_str": "1/1",
+        "mean_cer": 0.24,
+        "mean_cer_nospace": 0.1667,
+        "mean_raw_top1_cer_nospace": 0.1905,
+        "mean_wer": 0.5556,
+        "mean_kw_exact": 1.0,
+        "mean_kw_ed1": 1.0,
+        "mean_kw_glued": 1.0,
+        "mean_sim": 0.842,
+        "mean_elapsed_ms": 8135.0,
+        "total_elapsed_ms": 8135
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "13",
+      "category": "handwritten_page",
+      "file": "datos/png/13_20261226_212306.png",
+      "challenges": [
+        "ruled_lines",
+        "green_highlighter",
+        "fingers_bottom",
+        "wooden_desk_bottom",
+        "zero_word_spacing",
+        "touching_letters",
+        "teacher_cursive_note"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 0,
+        "true_rot_deg": 0,
+        "deskew_deg": -2.5,
+        "polarity": "dark",
+        "cer": 0.369,
+        "cer_nospace": 0.34,
+        "raw_top1_cer": 0.3807,
+        "raw_top1_cer_nospace": 0.3493,
+        "wer": 1.0165,
+        "kw_recall_exact": 0.25,
+        "kw_recall_ed1": 0.3684,
+        "kw_recall_glued": 0.4211,
+        "line_count": 33,
+        "expected_line_count": 25,
+        "word_count": 148,
+        "expected_word_count": 121,
+        "glyph_count": 512,
+        "expected_glyph_count": 647,
+        "rejected_count": 43,
+        "confirmed_ratio": 0.6622,
+        "mean_sim": 0.8655,
+        "elapsed_ms": 41399
+      },
+      "diagnoses": [
+        "CLASSIFIER_OR_SPLIT_ERR"
+      ],
+      "sample_pred_lines": [
+        "L",
+        "RNAN CEST",
+        "N CIO A RIO SI ADMINISTRA DO RE E",
+        "CUANDO EMPEZARON A AP"
+      ],
+      "sample_missed_kw": [
+        "GOBERNANTES",
+        "NECESITAR",
+        "FUNCIONARIOS",
+        "ADMINISTRADORES",
+        "APARECER",
+        "ESTADOS",
+        "TERRITORIALES",
+        "PORQUE",
+        "HABITANTES",
+        "DISTANCIA"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "14",
+      "category": "handwritten_page",
+      "file": "datos/png/14_20261226_212307.png",
+      "challenges": [
+        "ruled_lines",
+        "green_highlighter",
+        "fingers_bottom",
+        "wooden_desk_bottom",
+        "touching_letters",
+        "green_checkmarks"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 0,
+        "true_rot_deg": 0,
+        "deskew_deg": 1,
+        "polarity": "dark",
+        "cer": 0.479,
+        "cer_nospace": 0.3803,
+        "raw_top1_cer": 0.488,
+        "raw_top1_cer_nospace": 0.3908,
+        "wer": 1.4706,
+        "kw_recall_exact": 0.3125,
+        "kw_recall_ed1": 0.3438,
+        "kw_recall_glued": 0.4688,
+        "line_count": 27,
+        "expected_line_count": 13,
+        "word_count": 86,
+        "expected_word_count": 51,
+        "glyph_count": 262,
+        "expected_glyph_count": 284,
+        "rejected_count": 35,
+        "confirmed_ratio": 0.5581,
+        "mean_sim": 0.8482,
+        "elapsed_ms": 23993
+      },
+      "diagnoses": [
+        "GLUED_WORDS"
+      ],
+      "sample_pred_lines": [
+        "RO LO SARIS GOBERNABAN",
+        "ERIINVA IANYDEPORABAN",
+        "ONES EN TE IRAS IESCLBIZ",
+        "I H Y MAL TAT A BANAL U AL QUIER RE SE"
+      ],
+      "sample_missed_kw": [
+        "VERDADERO",
+        "ASIRIOS",
+        "MIEDO",
+        "INVADIAN",
+        "DEPORTABAN",
+        "POBLACIONES",
+        "ENTERAS",
+        "MALTRATABAN",
+        "CUALQUIER",
+        "REBELDE"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "15",
+      "category": "handwritten_page",
+      "file": "datos/png/15_20261226_212325.png",
+      "challenges": [
+        "sideways_270_cw",
+        "ruled_lines",
+        "green_highlighter",
+        "fingers_bottom",
+        "right_edge_clipped",
+        "touching_letters"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 270,
+        "true_rot_deg": 270,
+        "deskew_deg": -1.5,
+        "polarity": "dark",
+        "cer": 0.3941,
+        "cer_nospace": 0.3187,
+        "raw_top1_cer": 0.4151,
+        "raw_top1_cer_nospace": 0.344,
+        "wer": 1.1901,
+        "kw_recall_exact": 0.3043,
+        "kw_recall_ed1": 0.4058,
+        "kw_recall_glued": 0.4783,
+        "line_count": 42,
+        "expected_line_count": 27,
+        "word_count": 175,
+        "expected_word_count": 121,
+        "glyph_count": 528,
+        "expected_glyph_count": 593,
+        "rejected_count": 21,
+        "confirmed_ratio": 0.64,
+        "mean_sim": 0.8562,
+        "elapsed_ms": 38147
+      },
+      "diagnoses": [
+        "CLASSIFIER_OR_SPLIT_ERR"
+      ],
+      "sample_pred_lines": [
+        "A ECE",
+        "1 LOS GOBER ANTES E MPEZ ARN",
+        "SUN CIO NARISIA DMINSTRADORE",
+        "CUANDO EMPEZARON A A DA E CER"
+      ],
+      "sample_missed_kw": [
+        "GOBERNANTES",
+        "FUNCIONARIOS",
+        "ADMINISTRADORES",
+        "APARECER",
+        "ESTADOS",
+        "TERRITORIALES",
+        "PORQUE",
+        "HABITANTES",
+        "ENTRE",
+        "CIUDADES"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "18",
+      "category": "handwritten_page",
+      "file": "datos/png/18_20261226_212359.png",
+      "challenges": [
+        "sideways_270_cw",
+        "ruled_lines",
+        "green_highlighter",
+        "spiral_binding_left",
+        "wooden_desk_top",
+        "fingers_bottom",
+        "crossed_out_line",
+        "right_edge_clipped"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 270,
+        "true_rot_deg": 270,
+        "deskew_deg": -1.5,
+        "polarity": "dark",
+        "cer": 0.3845,
+        "cer_nospace": 0.3169,
+        "raw_top1_cer": 0.3981,
+        "raw_top1_cer_nospace": 0.3333,
+        "wer": 1.3556,
+        "kw_recall_exact": 0.3103,
+        "kw_recall_ed1": 0.431,
+        "kw_recall_glued": 0.5,
+        "line_count": 34,
+        "expected_line_count": 16,
+        "word_count": 147,
+        "expected_word_count": 90,
+        "glyph_count": 412,
+        "expected_glyph_count": 426,
+        "rejected_count": 40,
+        "confirmed_ratio": 0.7279,
+        "mean_sim": 0.8456,
+        "elapsed_ms": 33809
+      },
+      "diagnoses": [
+        "CLASSIFIER_OR_SPLIT_ERR"
+      ],
+      "sample_pred_lines": [
+        "A A EL TE ARERA IM PORTATE PAR 1I",
+        "L",
+        "A POR QUE ERA UNA FOR MIA E ENCARA LO",
+        "A Y EX PRES AIEAL I"
+      ],
+      "sample_missed_kw": [
+        "TEATRO",
+        "IMPORTANTE",
+        "PORQUE",
+        "FORMA",
+        "EDUCAR",
+        "EXPRESAR",
+        "IDEAS",
+        "MACEDONIA",
+        "LOGRO",
+        "IMPONERSE"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "cartel",
+      "category": "real_photo",
+      "file": "C:/Users/nibec/.gemini/antigravity/brain/01a169bc-b498-4332-9ff1-a96a08554730/scratch/test_cartel.jpg",
+      "challenges": [
+        "light_text_dark_bg",
+        "red_border",
+        "icon_noise",
+        "small_footer_text"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 0,
+        "true_rot_deg": 0,
+        "deskew_deg": 2,
+        "polarity": "light",
+        "cer": 0.24,
+        "cer_nospace": 0.1667,
+        "raw_top1_cer": 0.26,
+        "raw_top1_cer_nospace": 0.1905,
+        "wer": 0.5556,
+        "kw_recall_exact": 1.0,
+        "kw_recall_ed1": 1.0,
+        "kw_recall_glued": 1.0,
+        "line_count": 8,
+        "expected_line_count": 5,
+        "word_count": 14,
+        "expected_word_count": 9,
+        "glyph_count": 49,
+        "expected_glyph_count": 42,
+        "rejected_count": 7,
+        "confirmed_ratio": 0.7857,
+        "mean_sim": 0.842,
+        "elapsed_ms": 8135
+      },
+      "diagnoses": [
+        "CLASSIFIER_OR_SPLIT_ERR"
+      ],
+      "sample_pred_lines": [
+        "A I",
+        "I",
+        "RECORDA",
+        "QUE NO ESTA"
+      ],
+      "sample_missed_kw": [],
+      "debug_image": "",
+      "error": null
+    }
+  ]
+}

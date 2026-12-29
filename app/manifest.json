@@ -1,0 +1,18 @@
+{
+  "name": "Handware — Lector de hojas",
+  "short_name": "Handware",
+  "description": "Subí una foto de tu hoja manuscrita y leela entera de forma local y offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+# Python virtual environment & caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Personal dataset & raw photos (kept local)
+/datos/
+
+# Build outputs & APKs
+builds/
+*.apk
+*.aab
+
+# Android / Gradle generated files
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/handware/
+*.keystore
+*.jks
+
+# Browser benchmark profiles & generated debug media
+bench/.edge_prof_*/
+bench/.prof_*/
+bench/debug/
+bench/previews/
+bench/previews_upright/
+bench/raw_*.json
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

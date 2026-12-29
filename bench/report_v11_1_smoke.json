@@ -1,0 +1,253 @@
+{
+  "meta": {
+    "timestamp": "2026-12-28T14:12:52.912Z",
+    "appUrl": "http://127.0.0.1:8770/",
+    "uiOpts": {
+      "thresholdC": 9,
+      "removeLines": true,
+      "polarity": "auto",
+      "topK": 4,
+      "beamWidth": 70,
+      "bigramWeight": 0.35,
+      "langMode": "es",
+      "maxDim": 2200,
+      "autoOrient": true
+    },
+    "engineInfo": {
+      "classes": 38,
+      "esDict": 650401,
+      "enDict": 45816,
+      "minCharSim": 0.43,
+      "softmaxScale": 10.2
+    },
+    "consoleErrors": 0,
+    "suiteElapsedMs": 67492
+  },
+  "summary": {
+    "primary_handwritten_plus_real": {
+      "count": 3,
+      "orient_acc": 1.0,
+      "orient_ok_str": "3/3",
+      "mean_cer": 0.1982,
+      "mean_cer_nospace": 0.1901,
+      "mean_raw_top1_cer_nospace": 0.2018,
+      "mean_wer": 0.3587,
+      "mean_kw_exact": 0.7611,
+      "mean_kw_ed1": 0.8,
+      "mean_kw_glued": 0.8,
+      "mean_sim": 0.8716,
+      "mean_elapsed_ms": 20312.0,
+      "total_elapsed_ms": 60936
+    },
+    "all": {
+      "count": 3,
+      "orient_acc": 1.0,
+      "orient_ok_str": "3/3",
+      "mean_cer": 0.1982,
+      "mean_cer_nospace": 0.1901,
+      "mean_raw_top1_cer_nospace": 0.2018,
+      "mean_wer": 0.3587,
+      "mean_kw_exact": 0.7611,
+      "mean_kw_ed1": 0.8,
+      "mean_kw_glued": 0.8,
+      "mean_sim": 0.8716,
+      "mean_elapsed_ms": 20312.0,
+      "total_elapsed_ms": 60936
+    },
+    "by_category": {
+      "handwritten_page": {
+        "count": 1,
+        "orient_acc": 1.0,
+        "orient_ok_str": "1/1",
+        "mean_cer": 0.5547,
+        "mean_cer_nospace": 0.5466,
+        "mean_raw_top1_cer_nospace": 0.5578,
+        "mean_wer": 0.9649,
+        "mean_kw_exact": 0.2833,
+        "mean_kw_ed1": 0.4,
+        "mean_kw_glued": 0.4,
+        "mean_sim": 0.7937,
+        "mean_elapsed_ms": 46717.0,
+        "total_elapsed_ms": 46717
+      },
+      "real_photo": {
+        "count": 2,
+        "orient_acc": 1.0,
+        "orient_ok_str": "2/2",
+        "mean_cer": 0.02,
+        "mean_cer_nospace": 0.0119,
+        "mean_raw_top1_cer_nospace": 0.0238,
+        "mean_wer": 0.0556,
+        "mean_kw_exact": 1.0,
+        "mean_kw_ed1": 1.0,
+        "mean_kw_glued": 1.0,
+        "mean_sim": 0.9105,
+        "mean_elapsed_ms": 7109.5,
+        "total_elapsed_ms": 14219
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "16",
+      "category": "handwritten_page",
+      "file": "datos/png/16_20261226_212329.png",
+      "challenges": [
+        "sideways_270_cw",
+        "severe_skew_18deg",
+        "curled_page",
+        "spiral_binding_right",
+        "neighbor_page_visible",
+        "green_highlighter",
+        "ruled_lines",
+        "left_edge_clipped"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 270,
+        "true_rot_deg": 270,
+        "deskew_deg": 16,
+        "polarity": "dark",
+        "cer": 0.5547,
+        "cer_nospace": 0.5466,
+        "raw_top1_cer": 0.5686,
+        "raw_top1_cer_nospace": 0.5578,
+        "wer": 0.9649,
+        "kw_recall_exact": 0.2833,
+        "kw_recall_ed1": 0.4,
+        "kw_recall_glued": 0.4,
+        "line_count": 33,
+        "expected_line_count": 24,
+        "word_count": 114,
+        "expected_word_count": 114,
+        "glyph_count": 422,
+        "expected_glyph_count": 536,
+        "rejected_count": 29,
+        "confirmed_ratio": 0.7105,
+        "mean_sim": 0.7937,
+        "elapsed_ms": 46717
+      },
+      "diagnoses": [
+        "SEVERE_SKEW(18°)"
+      ],
+      "sample_pred_lines": [
+        "VO",
+        "IO",
+        "RAE",
+        "RICAS EIENLAYLIF DA DES"
+      ],
+      "sample_missed_kw": [
+        "SACERDOTE",
+        "LAS",
+        "SOCIEDADES",
+        "FIGURA",
+        "MAS",
+        "IMPORTANTE",
+        "PODIA",
+        "HABLAR",
+        "CON",
+        "DIOSES"
+      ],
+      "debug_image": "bench/debug/16.jpg",
+      "error": null
+    },
+    {
+      "id": "amigos",
+      "category": "real_photo",
+      "file": "bench/fixtures/amigos_photo.jpg",
+      "challenges": [
+        "sideways_90_cw",
+        "glossy_plastic_sleeve",
+        "glare_specks",
+        "thick_black_frame",
+        "red_serif_display_font",
+        "diagonal_shadow",
+        "dark_background_edges"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 90,
+        "true_rot_deg": 90,
+        "deskew_deg": 2.5,
+        "polarity": "dark",
+        "cer": 0.0,
+        "cer_nospace": 0.0,
+        "raw_top1_cer": 0.0,
+        "raw_top1_cer_nospace": 0.0,
+        "wer": 0.0,
+        "kw_recall_exact": 1.0,
+        "kw_recall_ed1": 1.0,
+        "kw_recall_glued": 1.0,
+        "line_count": 3,
+        "expected_line_count": 3,
+        "word_count": 3,
+        "expected_word_count": 3,
+        "glyph_count": 16,
+        "expected_glyph_count": 16,
+        "rejected_count": 13,
+        "confirmed_ratio": 1.0,
+        "mean_sim": 0.8996,
+        "elapsed_ms": 8068
+      },
+      "diagnoses": [
+        "GOOD"
+      ],
+      "sample_pred_lines": [
+        "MIS",
+        "MEJORES",
+        "AMIGOS"
+      ],
+      "sample_missed_kw": [],
+      "debug_image": "bench/debug/amigos.jpg",
+      "error": null
+    },
+    {
+      "id": "cartel",
+      "category": "real_photo",
+      "file": "C:/Users/nibec/.gemini/antigravity/brain/01a169bc-b498-4332-9ff1-a96a08554730/scratch/test_cartel.jpg",
+      "challenges": [
+        "light_text_dark_bg",
+        "red_border",
+        "icon_noise",
+        "small_footer_text"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 0,
+        "true_rot_deg": 0,
+        "deskew_deg": 2,
+        "polarity": "light",
+        "cer": 0.04,
+        "cer_nospace": 0.0238,
+        "raw_top1_cer": 0.06,
+        "raw_top1_cer_nospace": 0.0476,
+        "wer": 0.1111,
+        "kw_recall_exact": 1.0,
+        "kw_recall_ed1": 1.0,
+        "kw_recall_glued": 1.0,
+        "line_count": 5,
+        "expected_line_count": 5,
+        "word_count": 10,
+        "expected_word_count": 9,
+        "glyph_count": 43,
+        "expected_glyph_count": 42,
+        "rejected_count": 7,
+        "confirmed_ratio": 0.9,
+        "mean_sim": 0.9215,
+        "elapsed_ms": 6151
+      },
+      "diagnoses": [
+        "GOOD"
+      ],
+      "sample_pred_lines": [
+        "RECORDA",
+        "QUE NO ESTA",
+        "PERMITIDO",
+        "FUMAR EN"
+      ],
+      "sample_missed_kw": [],
+      "debug_image": "bench/debug/cartel.jpg",
+      "error": null
+    }
+  ]
+}

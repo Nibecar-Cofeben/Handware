@@ -1,0 +1,202 @@
+{
+  "meta": {
+    "timestamp": "2026-12-28T00:54:56.806Z",
+    "appUrl": "http://127.0.0.1:8770/",
+    "uiOpts": {
+      "thresholdC": 9,
+      "removeLines": true,
+      "polarity": "auto",
+      "topK": 4,
+      "beamWidth": 70,
+      "bigramWeight": 0.35,
+      "langMode": "es",
+      "maxDim": 2200,
+      "autoOrient": true
+    },
+    "engineInfo": {
+      "classes": 38,
+      "esDict": 650401,
+      "enDict": 45816,
+      "minCharSim": 0.34,
+      "softmaxScale": 11
+    },
+    "consoleErrors": 0,
+    "suiteElapsedMs": 55852
+  },
+  "summary": {
+    "primary_handwritten_plus_real": {
+      "count": 2,
+      "orient_acc": 0.5,
+      "orient_ok_str": "1/2",
+      "mean_cer": 0.7271,
+      "mean_cer_nospace": 0.7569,
+      "mean_raw_top1_cer_nospace": 0.7734,
+      "mean_wer": 1.0041,
+      "mean_kw_exact": 0.0,
+      "mean_kw_ed1": 0.0119,
+      "mean_kw_glued": 0.0238,
+      "mean_sim": 0.7526,
+      "mean_elapsed_ms": 24617.5,
+      "total_elapsed_ms": 49235
+    },
+    "all": {
+      "count": 2,
+      "orient_acc": 0.5,
+      "orient_ok_str": "1/2",
+      "mean_cer": 0.7271,
+      "mean_cer_nospace": 0.7569,
+      "mean_raw_top1_cer_nospace": 0.7734,
+      "mean_wer": 1.0041,
+      "mean_kw_exact": 0.0,
+      "mean_kw_ed1": 0.0119,
+      "mean_kw_glued": 0.0238,
+      "mean_sim": 0.7526,
+      "mean_elapsed_ms": 24617.5,
+      "total_elapsed_ms": 49235
+    },
+    "by_category": {
+      "handwritten_page": {
+        "count": 2,
+        "orient_acc": 0.5,
+        "orient_ok_str": "1/2",
+        "mean_cer": 0.7271,
+        "mean_cer_nospace": 0.7569,
+        "mean_raw_top1_cer_nospace": 0.7734,
+        "mean_wer": 1.0041,
+        "mean_kw_exact": 0.0,
+        "mean_kw_ed1": 0.0119,
+        "mean_kw_glued": 0.0238,
+        "mean_sim": 0.7526,
+        "mean_elapsed_ms": 24617.5,
+        "total_elapsed_ms": 49235
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "04",
+      "category": "handwritten_page",
+      "file": "datos/png/04_20261226_212216.png",
+      "challenges": [
+        "ruled_lines",
+        "wooden_desk_top",
+        "fingers_bottom",
+        "margin_logo",
+        "zero_word_spacing",
+        "touching_letters",
+        "overwritten_corrections",
+        "right_edge_clipped"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 0,
+        "true_rot_deg": 0,
+        "deskew_deg": 1.5,
+        "polarity": "dark",
+        "cer": 0.6638,
+        "cer_nospace": 0.6439,
+        "raw_top1_cer": 0.6808,
+        "raw_top1_cer_nospace": 0.677,
+        "wer": 0.9626,
+        "kw_recall_exact": 0.0,
+        "kw_recall_ed1": 0.0238,
+        "kw_recall_glued": 0.0476,
+        "line_count": 26,
+        "expected_line_count": 21,
+        "word_count": 66,
+        "expected_word_count": 107,
+        "glyph_count": 305,
+        "expected_glyph_count": 483,
+        "rejected_count": 20,
+        "confirmed_ratio": 0.5,
+        "mean_sim": 0.7181,
+        "elapsed_ms": 39914
+      },
+      "diagnoses": [
+        "CLASSIFIER_OR_SPLIT_ERR"
+      ],
+      "sample_pred_lines": [
+        "WOBA YO HONG",
+        "FILAIBIGAIONDEQ OBO",
+        "ME AL7O EL E CUADO R",
+        "EDE7LAD4HAICHE7OTA"
+      ],
+      "sample_missed_kw": [
+        "OBJETO",
+        "OTRO",
+        "UBICACION",
+        "SEGUN",
+        "LATITUD",
+        "DISTANCIA",
+        "ECUADOR",
+        "LONGITUD",
+        "MERIDIANO",
+        "GREENWICH"
+      ],
+      "debug_image": "bench/debug/04.jpg",
+      "error": null
+    },
+    {
+      "id": "07",
+      "category": "handwritten_page",
+      "file": "datos/png/07_20261226_212222.png",
+      "challenges": [
+        "faint_pencil",
+        "ruled_lines",
+        "wooden_desk_top",
+        "fingers_bottom",
+        "diagonal_shadow",
+        "colored_bullet_dots"
+      ],
+      "metrics": {
+        "orient_ok": false,
+        "pred_rot_deg": 270,
+        "true_rot_deg": 0,
+        "deskew_deg": -28,
+        "polarity": "dark",
+        "cer": 0.7904,
+        "cer_nospace": 0.8699,
+        "raw_top1_cer": 0.8024,
+        "raw_top1_cer_nospace": 0.8699,
+        "wer": 1.0455,
+        "kw_recall_exact": 0.0,
+        "kw_recall_ed1": 0.0,
+        "kw_recall_glued": 0.0,
+        "line_count": 18,
+        "expected_line_count": 12,
+        "word_count": 23,
+        "expected_word_count": 22,
+        "glyph_count": 25,
+        "expected_glyph_count": 146,
+        "rejected_count": 3,
+        "confirmed_ratio": 0.2174,
+        "mean_sim": 0.787,
+        "elapsed_ms": 9321
+      },
+      "diagnoses": [
+        "WRONG_ORIENT(got=270°,exp=0°)",
+        "UNDER_SEG(glyphs=25/146)"
+      ],
+      "sample_pred_lines": [
+        "I",
+        "K I",
+        "OI O",
+        "II"
+      ],
+      "sample_missed_kw": [
+        "PROYECCION",
+        "MERCATOR",
+        "CIRCULOS",
+        "POLARES",
+        "ECUADOR",
+        "MERIDIANO",
+        "DE",
+        "GREENWICH",
+        "TROPICOS",
+        "ANTIMERIDIANO"
+      ],
+      "debug_image": "bench/debug/07.jpg",
+      "error": null
+    }
+  ]
+}

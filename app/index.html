@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Handware — Lector de hojas offline</title>
+  <meta name="description" content="Subí una foto de tu hoja manuscrita y leela entera 100 % offline con inspección del árbol de letras." />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="brandHome" role="button" tabindex="0" title="Volver al inicio" style="cursor:pointer">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+            <path d="M6 4v16M18 4v16M6 12h12"/>
+          </svg>
+        </span>
+        <span class="brand-name">Handware</span>
+        <span id="statusDot" class="status-dot loading" title="Cargando motor offline…" aria-label="Estado del motor"></span>
+      </div>
+
+      <button id="btnToggleSettings" type="button" class="btn btn-ghost" aria-expanded="false" aria-controls="settingsDrawer">
+        Ajustes
+      </button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Input accesible para Android WebView y fotos HEIC/HEIF -->
+    <input id="photoInput" class="sr-only" type="file" accept="image/*,.heic,.heif,.avif,.webp,.bmp,.tif,.tiff" />
+
+    <!-- Panel de ajustes desplegable -->
+    <section id="settingsDrawer" class="settings-drawer hidden" aria-label="Ajustes de lectura">
+      <div class="settings-grid">
+        <div class="setting-field">
+          <label for="selLang">Diccionario</label>
+          <select id="selLang" class="select">
+            <option value="auto" selected>Automático (ES / EN)</option>
+            <option value="es">Solo Español</option>
+            <option value="en">Solo Inglés</option>
+            <option value="both">Español + Inglés</option>
+          </select>
+        </div>
+        <div class="setting-field">
+          <label for="selPolarity">Tinta y fondo</label>
+          <select id="selPolarity" class="select">
+            <option value="auto" selected>Automático</option>
+            <option value="dark">Oscura sobre claro</option>
+            <option value="light">Clara sobre oscuro</option>
+          </select>
+        </div>
+        <div class="setting-field">
+          <label for="photoRangeC">Sensibilidad tinta <span id="photoCVal" class="mono-val">9</span></label>
+          <input type="range" id="photoRangeC" min="4" max="26" value="9" />
+        </div>
+        <div class="setting-field">
+          <label for="rangeBigram">Peso bigramas <span id="bigramVal" class="mono-val">0.35</span></label>
+          <input type="range" id="rangeBigram" min="0" max="1.2" step="0.05" value="0.35" />
+        </div>
+        <div class="setting-field">
+          <label for="rangeTopK">Candidatas / letra <span id="topKVal" class="mono-val">4</span></label>
+          <input type="range" id="rangeTopK" min="2" max="6" step="1" value="4" />
+        </div>
+        <label class="setting-check">
+          <input type="checkbox" id="photoChkLines" checked />
+          <span>Quitar renglón horizontal</span>
+        </label>
+        <label class="setting-check">
+          <input type="checkbox" id="chkAutoOrient" checked />
+          <span>Auto-rotar si está de costado</span>
+        </label>
+      </div>
+
+      <div class="siglas-row">
+        <span class="siglas-label">Siglas guardadas</span>
+        <div id="siglasBox" class="siglas-box"></div>
+      </div>
+    </section>
+
+    <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+
+    <!-- ESTADO VACÍO -->
+    <section id="emptyState" class="empty-stage">
+      <div id="dropZone" class="drop-card">
+        <div class="drop-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2"/>
+            <path d="M7 9h10M7 13h7M7 17h5"/>
+          </svg>
+        </div>
+        <h1>Leé una hoja entera</h1>
+        <p class="drop-sub">Subí o sacá una foto de tu cuaderno en imprenta mayúscula. Podés ver el texto y todo el procedimiento interno paso a paso.</p>
+        <label for="photoInput" class="btn btn-primary btn-lg">Subir o sacar foto</label>
+        <p id="emptyStatus" class="status-line">Cargando motor offline…</p>
+      </div>
+    </section>
+
+    <!-- VISTA DE LECTURA -->
+    <section id="readerView" class="reader-view hidden">
+      <!-- Barra superior de acciones -->
+      <div class="action-bar">
+        <label for="photoInput" class="btn btn-primary">Otra foto</label>
+        <button id="btnRotatePhoto" type="button" class="btn btn-secondary">↻ Rotar 90°</button>
+        <button id="btnZoneToggle" type="button" class="btn btn-secondary" aria-pressed="false">Acotar zona</button>
+        <button id="btnReadAll" type="button" class="btn btn-secondary hidden">Hoja entera</button>
+        <span id="statusMeta" class="status-meta-inline">Listo</span>
+      </div>
+
+      <!-- Pestañas limpias de vista (cómodas en celular y desktop) -->
+      <div class="view-tabs" role="tablist">
+        <button type="button" class="vtab active" role="tab" aria-selected="true" data-tab="read">Texto y hoja</button>
+        <button type="button" class="vtab" role="tab" aria-selected="false" data-tab="process">Árbol y procedimiento</button>
+      </div>
+
+      <!-- TAB 1: TEXTO Y HOJA -->
+      <div id="tabRead" class="reader-grid">
+        <div class="text-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Texto leído</h2>
+              <span id="textSummary" class="panel-sub">—</span>
+            </div>
+            <button id="btnCopyAll" type="button" class="btn btn-primary btn-sm">Copiar texto</button>
+          </div>
+
+          <div id="liveTextBlock" class="transcript-box" aria-live="polite"></div>
+
+          <div class="tokens-head">
+            <span class="sub-label">Tocá una palabra para corregirla o ver su árbol</span>
+            <button id="btnJumpProcess" type="button" class="link-btn">Ver árbol de esta palabra →</button>
+          </div>
+          <div id="tokensStrip" class="tokens-strip"></div>
+
+          <div id="wordInspector" class="inspector hidden">
+            <div class="inspector-head">
+              <span id="inspectorTitle" class="inspector-title">Opciones</span>
+              <button id="btnAddInspectorSigla" type="button" class="btn btn-secondary btn-sm hidden">+ Guardar sigla</button>
+            </div>
+            <div id="inspectorList" class="inspector-list"></div>
+          </div>
+        </div>
+
+        <div class="photo-panel">
+          <div class="photo-controls">
+            <div class="layer-switch">
+              <button id="btnLayerOrig" type="button" class="layer-btn active">Original</button>
+              <button id="btnLayerBin" type="button" class="layer-btn">Binarizada</button>
+            </div>
+            <div class="zoom-group">
+              <button id="btnZoomOut" type="button" class="btn btn-secondary btn-icon" aria-label="Alejar">−</button>
+              <button id="btnFitPhoto" type="button" class="btn btn-secondary btn-sm">Ajustar</button>
+              <button id="btnZoomIn" type="button" class="btn btn-secondary btn-icon" aria-label="Acercar">+</button>
+            </div>
+          </div>
+          <div class="photo-stage-wrap" id="photoStageWrap">
+            <canvas id="photoStage"></canvas>
+          </div>
+          <div class="photo-legend">
+            <span><i class="swatch sw-ok"></i>Confirmada</span>
+            <span><i class="swatch sw-warn"></i>Sin diccionario</span>
+            <span><i class="swatch sw-sel"></i>Seleccionada</span>
+            <span><i class="swatch sw-rej"></i>Ruido rechazado</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: PROCEDIMIENTO INTERNO COMPLETO -->
+      <div id="tabProcess" class="process-panel hidden">
+        <!-- Resumen de etapas del pipeline -->
+        <div id="pipelineStats" class="pipeline-strip"></div>
+
+        <!-- Selector rápido de palabra a inspeccionar -->
+        <div class="proc-section">
+          <div class="proc-head">
+            <h3>Palabra inspeccionada</h3>
+            <span id="procWordBadge" class="badge">—</span>
+          </div>
+          <div id="procWordPicker" class="tokens-strip"></div>
+        </div>
+
+        <!-- Etapa 1: Recortes + Top-K embeddings -->
+        <div class="proc-section">
+          <div class="proc-head">
+            <h3 id="procGlyphTitle">1. Recortes 96×96 y distancias vectoriales (ONNX)</h3>
+            <span class="proc-hint">Similitud coseno contra sub-prototipos</span>
+          </div>
+          <div id="procGlyphs" class="glyphs-grid"></div>
+        </div>
+
+        <!-- Etapa 2: Hipótesis de segmentación (solo si hubo cortes) -->
+        <div id="procHypSection" class="proc-section hidden">
+          <div class="proc-head">
+            <h3>2. Hipótesis de segmentación (letras pegadas)</h3>
+          </div>
+          <div id="procHyps" class="hyps-list"></div>
+        </div>
+
+        <!-- Etapa 3: Árbol visual de combinaciones y pesos de bigramas (SVG) -->
+        <div class="proc-section">
+          <div class="proc-head">
+            <h3>3. Árbol de combinaciones y pesos de vínculos (bigramas)</h3>
+            <span class="proc-hint">Camino ganador resaltado en azul · grosor = peso del bigrama</span>
+          </div>
+          <div class="tree-scroll">
+            <svg id="beamTreeSvg" class="beam-tree-svg" role="img" aria-label="Árbol de combinaciones"></svg>
+          </div>
+        </div>
+
+        <!-- Etapa 4: Tabla completa del Beam Search + Diccionario -->
+        <div class="proc-section">
+          <div class="proc-head">
+            <h3>4. Ranking Beam Search + Filtro de diccionario O(1)</h3>
+            <span class="proc-hint">Score = Visual + peso·Bigramas + Frecuencia</span>
+          </div>
+          <div class="table-wrap">
+            <table class="score-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Palabra</th>
+                  <th>Visual</th>
+                  <th>Vínculos</th>
+                  <th>Frec.</th>
+                  <th>Total</th>
+                  <th>Diccionario</th>
+                </tr>
+              </thead>
+              <tbody id="procBeamTable"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Etapa 5: Vista previa de la máscara binarizada -->
+        <div class="proc-section">
+          <div class="proc-head">
+            <h3>5. Máscara binarizada (tinta extraída antes de segmentar)</h3>
+          </div>
+          <img id="procBinaryImg" class="binary-preview" alt="Máscara binarizada" />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="vendor/ort/ort.min.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

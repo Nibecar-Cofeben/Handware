@@ -1,0 +1,910 @@
+{
+  "version": 1,
+  "description": "Handware full-page benchmark ground truth covering all 22 datos/png training photos plus real-world photo fixtures.",
+  "items": [
+    {
+      "id": "01",
+      "file": "datos/png/01_20261226_212201.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "ruled_lines",
+        "colored_box_borders",
+        "table_two_column",
+        "diagram_concept_map",
+        "bleed_through",
+        "fingers_bottom",
+        "right_edge_clipped",
+        "mixed_lowercase_line"
+      ],
+      "expected_lines": [
+        "CARACTERISTICAS DE LOS SERES VIVOS",
+        "FINALMENTE NOS VAMOS A QUEDAR CON NUEVE",
+        "QUE SE ENCUENTRAN EXPLICADOS EN UN APUNTE",
+        "EL CLASSROOM",
+        "ESTAS NUEVE CARACTERISTICAS SON",
+        "CARACTERISTICAS DE LOS SERES VIVOS",
+        "DESARROLLO",
+        "REPRODUCCION EVOLUCION AUTOREGULACION",
+        "ORGANIZACION NUTRICION RELACION",
+        "JERARQUICA",
+        "TIPOS DE NUTRICION",
+        "ORGANISMOS AUTOTROFOS ORGANISMOS HETEROTROF",
+        "PRODUCEN SU PROPIO ALIMENTO CONSUMEN OTROS SERES",
+        "VIVOS COMO FUENTE DE",
+        "TAMBIEN SON LLAMADOS PRODUCTORES TAMBIEN SON LLAMADOS",
+        "SON LAS PLANTAS ALGAS Y MICROORGANISMOS SON LOS ANIMALES HONGOS",
+        "FOTOSINTETICOS FITOPLANCTON MICROORGANISMOS NO FOTOSINTETICOS",
+        "PROCESO INVOLUCRADO FOTOSINTESIS"
+      ],
+      "key_words": [
+        "CARACTERISTICAS", "LOS", "SERES", "VIVOS", "FINALMENTE", "NUEVE",
+        "QUE", "ENCUENTRAN", "EXPLICADOS", "APUNTE", "CLASSROOM", "ESTAS", "SON",
+        "DESARROLLO", "REPRODUCCION", "EVOLUCION", "AUTOREGULACION",
+        "ORGANIZACION", "JERARQUICA", "NUTRICION", "RELACION", "TIPOS",
+        "ORGANISMOS", "AUTOTROFOS", "PRODUCEN", "PROPIO", "ALIMENTO",
+        "CONSUMEN", "OTROS", "COMO", "FUENTE", "TAMBIEN", "LLAMADOS",
+        "PLANTAS", "ALGAS", "ANIMALES", "HONGOS", "FOTOSINTETICOS",
+        "FITOPLANCTON", "PROCESO", "INVOLUCRADO", "FOTOSINTESIS"
+      ],
+      "notes": "Biology page with red/green/blue/purple boxes, 2-col table at bottom, fingers covering bottom-right cell, line 2 partially lowercase."
+    },
+    {
+      "id": "02",
+      "file": "datos/png/02_20261226_212204.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "ruled_lines",
+        "spiral_binding_left",
+        "wooden_desk_top",
+        "fingers_bottom",
+        "arrows_diagram",
+        "table_three_column",
+        "bleed_through",
+        "right_edge_clipped",
+        "crossed_out_cell"
+      ],
+      "expected_lines": [
+        "ACTIVIDAD 2",
+        "A VEMOS EL VIDEO 2 DEL TEMA",
+        "B APARECEN NUEVOS NIVELES LOS",
+        "DE ALGUNA OTRA FORMA",
+        "B APARECEN NUEVOS NIVELES POR",
+        "PARTICULAS FUNDAMENTALES",
+        "ASOCIACIONES SUPRAMOLECU",
+        "QUIMICO EJ ATOMICO",
+        "NIVELES BIOLOGICO EJ CELULAS",
+        "MOLECULAR EJ ECO",
+        "TABLA COMPARATIVA DE LOS",
+        "DE ORGANIZACION",
+        "NIVEL COMPONENTES GENERALES EJEMPLO",
+        "1 SUBATOMICO PARTICULAS PROTON",
+        "SUBATOMICAS NEUTRON ELECTRO",
+        "2 ATOMICO ATOMOS",
+        "3 MOLECULAR MOLECULAS H2O AGUA",
+        "4 MACROMOLECULAR BIOMOLECULAS"
+      ],
+      "key_words": [
+        "ACTIVIDAD", "VEMOS", "VIDEO", "DEL", "TEMA", "APARECEN", "NUEVOS",
+        "NIVELES", "ALGUNA", "OTRA", "FORMA", "PARTICULAS", "FUNDAMENTALES",
+        "ASOCIACIONES", "QUIMICO", "ATOMICO", "BIOLOGICO", "CELULAS",
+        "MOLECULAR", "TABLA", "COMPARATIVA", "LOS", "ORGANIZACION", "NIVEL",
+        "COMPONENTES", "SUBATOMICO", "SUBATOMICAS", "PROTON", "NEUTRON",
+        "ATOMOS", "MOLECULAS", "MACROMOLECULAR", "BIOMOLECULAS"
+      ],
+      "notes": "Biology levels of organization with spiral left, arrow tree diagram, 3-col table at bottom."
+    },
+    {
+      "id": "03",
+      "file": "datos/png/03_20261226_212214.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "ruled_lines",
+        "wooden_desk_top",
+        "fingers_bottom",
+        "teacher_cursive_note",
+        "arrows_concept_map",
+        "geometry_diagrams",
+        "margin_logo",
+        "touching_letters"
+      ],
+      "expected_lines": [
+        "PROYECCION MERCATOR CILINDRICA",
+        "MAPA REPRESENTACION A ESCALA",
+        "LINEAS IMAGINARIAS",
+        "GREENWICH",
+        "MERIDIANOS",
+        "PARALELOS ECUADOR",
+        "TROPICOS 23",
+        "CIRCULOS POLARES 60 ARTICO",
+        "ANTARTICO"
+      ],
+      "key_words": [
+        "PROYECCION", "MERCATOR", "CILINDRICA", "MAPA", "REPRESENTACION",
+        "ESCALA", "LINEAS", "IMAGINARIAS", "MERIDIANOS", "GREENWICH",
+        "PARALELOS", "ECUADOR", "TROPICOS", "CIRCULOS", "POLARES",
+        "ARTICO", "ANTARTICO"
+      ],
+      "notes": "Geography concept map with teacher cursive note at top ('Carpeta completa ojo con la letra! MB+ 3/6') and two geometry diagrams at bottom."
+    },
+    {
+      "id": "04",
+      "file": "datos/png/04_20261226_212216.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "ruled_lines",
+        "wooden_desk_top",
+        "fingers_bottom",
+        "margin_logo",
+        "zero_word_spacing",
+        "touching_letters",
+        "overwritten_corrections",
+        "right_edge_clipped"
+      ],
+      "expected_lines": [
+        "ENTRE UN OBJETO Y OTRO Y LA ABSOLU",
+        "ES LA UBICACION DEL OBJETO SEGUN COOR",
+        "3 LA LATITUD ES LA DISTANCIA ENTRE",
+        "UN OBJETO Y EL ECUADOR",
+        "Y LA LONGITUD ES LA DISTANCIA AL",
+        "MERIDIANO DE GREENWICH Y LAS",
+        "JUNTAS HACEN LAS COORDENADAS",
+        "EN LA UBICACION ABSOLUTA",
+        "4 UNA PROYECCION DE LA SUPERFICIE",
+        "TERRESTRE SE MUESTREN CONICAS",
+        "Y CILINDRICAS LA CILINDRICA DEFORMA",
+        "A LOS PAISES DEL NORTE Y LA",
+        "ANTARTIDA Y LA CONICA DEFOR",
+        "LOS CENTRALES Y LOS DEL SUR",
+        "5 LAS DIFERENCIAS SON QUE EN LA",
+        "ESCALA ES MAS PRECISA Y EN LA",
+        "HAY MAS IMPRECISIONES PORQUE",
+        "SE MANEJA EN FRACCIONES",
+        "UBICAR COORDENADAS",
+        "ENTRE LINEAS",
+        "IMAGINARIAS"
+      ],
+      "key_words": [
+        "ENTRE", "OBJETO", "OTRO", "UBICACION", "SEGUN", "LATITUD",
+        "DISTANCIA", "ECUADOR", "LONGITUD", "MERIDIANO", "GREENWICH",
+        "JUNTAS", "HACEN", "COORDENADAS", "ABSOLUTA", "PROYECCION",
+        "SUPERFICIE", "TERRESTRE", "CONICAS", "CILINDRICAS", "CILINDRICA",
+        "DEFORMA", "PAISES", "NORTE", "ANTARTIDA", "CONICA", "CENTRALES",
+        "SUR", "DIFERENCIAS", "SON", "QUE", "ESCALA", "MAS", "PRECISA",
+        "HAY", "IMPRECISIONES", "PORQUE", "MANEJA", "FRACCIONES",
+        "UBICAR", "LINEAS", "IMAGINARIAS"
+      ],
+      "notes": "Dense dysgraphic Geography paragraphs with minimal inter-word spacing and touching strokes."
+    },
+    {
+      "id": "05",
+      "file": "datos/png/05_20261226_212218.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "ruled_lines",
+        "wooden_desk_top",
+        "fingers_bottom",
+        "margin_logo",
+        "huge_crossed_out_X",
+        "zero_word_spacing",
+        "touching_letters",
+        "right_edge_clipped"
+      ],
+      "expected_lines": [
+        "POR EJEMPLO REPRESENTAN TODO EL",
+        "CONTINENTES O UN PAIS",
+        "CARTAS REPRESENTAN SUPERFICIES DE",
+        "MEDIANA EXTENSION COMO UNA CUENCA",
+        "ENTRE ELLAS ESTAN LAS CARTAS TOPOGRAF",
+        "LAS CARTAS NAUTICAS QUE SE USAN",
+        "PARA LA NAVEGACION",
+        "PLANOS REPRESENTACION DE PEQUEÑA",
+        "EXTENSIONES LO QUE PERMITE INC",
+        "MUCHOS DETALLES COMO EL TRAZADO",
+        "DE CALLES REPRESENTAN PROVINCIAS",
+        "ETC",
+        "ORIENTACION EL NORTE APUNTA",
+        "HACIA ARRIBA Y SIRVE PARA",
+        "SABER PARA QUE LADO ESTA",
+        "CADA COSA",
+        "PROYECCION EXISTEN VARIAS",
+        "COMO LA MERCATOR CILINDRICA",
+        "Y LA ARGENTINA CONICA Y MAS",
+        "ESCALAS ES EL TAMAÑO AL QUE SE",
+        "ACHICA ALGO POR EJEMPLO 1 5",
+        "ES 5 VECES MAS CHICO",
+        "PROYECCION MERCATOR CILINDRICA"
+      ],
+      "key_words": [
+        "POR", "EJEMPLO", "REPRESENTAN", "TODO", "CONTINENTES", "PAIS",
+        "CARTAS", "SUPERFICIES", "MEDIANA", "EXTENSION", "COMO", "UNA",
+        "ENTRE", "ELLAS", "ESTAN", "NAUTICAS", "QUE", "USAN", "PARA",
+        "NAVEGACION", "PLANOS", "REPRESENTACION", "EXTENSIONES", "PERMITE",
+        "MUCHOS", "DETALLES", "TRAZADO", "CALLES", "PROVINCIAS", "ETC",
+        "NORTE", "APUNTA", "HACIA", "ARRIBA", "PROYECCION", "EXISTEN",
+        "MERCATOR", "CILINDRICA", "ESCALAS", "ALGO", "CHICO"
+      ],
+      "notes": "Middle block (ORIENTACION..CHICO) has a giant diagonal X crossing it out; top half and bottom line are clean."
+    },
+    {
+      "id": "06",
+      "file": "datos/png/06_20261226_212221.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "ruled_lines",
+        "wooden_desk_top",
+        "fingers_bottom",
+        "mostly_numbers_and_symbols",
+        "crossed_out_scribbles"
+      ],
+      "expected_lines": [
+        "OCURRE PORQUE NO SE PUEDE PROYECTAR UN",
+        "CUERPO SIN DEFORMARLO EN MEDIDAS ANGULOS",
+        "DE UNA",
+        "A 305 555",
+        "B 305 555",
+        "A 23 60",
+        "B 20 32",
+        "C 10 110",
+        "8 CALCULAR LA CAPITAL DE MADAGASCAR",
+        "INDIA PERU",
+        "A 20 48",
+        "B 28 78",
+        "C 12 76"
+      ],
+      "key_words": [
+        "OCURRE", "PORQUE", "NO", "SE", "PUEDE", "PROYECTAR", "UN",
+        "CUERPO", "SIN", "DEFORMARLO", "EN", "MEDIDAS", "ANGULOS",
+        "DE", "UNA", "CALCULAR", "LA", "CAPITAL", "MADAGASCAR",
+        "INDIA", "PERU"
+      ],
+      "notes": "Mixed short text blocks at top and bottom with numeric coordinate exercises, degree symbols, checkmarks and arrows in the middle."
+    },
+    {
+      "id": "07",
+      "file": "datos/png/07_20261226_212222.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "faint_pencil",
+        "ruled_lines",
+        "wooden_desk_top",
+        "fingers_bottom",
+        "diagonal_shadow",
+        "colored_bullet_dots"
+      ],
+      "expected_lines": [
+        "1 PROYECCION MERCATOR CILINDRICA",
+        "2 CIRCULOS POLARES",
+        "ECUADOR",
+        "MERIDIANO DE GREENWICH",
+        "TROPICOS",
+        "ANTIMERIDIANO",
+        "3",
+        "ASUNCION",
+        "BUENOS AIRES",
+        "SANTIAGO DE CHILE",
+        "MONTEVIDEO",
+        "CANBERRA"
+      ],
+      "key_words": [
+        "PROYECCION", "MERCATOR", "CIRCULOS", "POLARES", "ECUADOR",
+        "MERIDIANO", "DE", "GREENWICH", "TROPICOS", "ANTIMERIDIANO",
+        "ASUNCION", "BUENOS", "AIRES", "SANTIAGO", "CHILE",
+        "MONTEVIDEO", "CANBERRA"
+      ],
+      "notes": "Very faint graphite pencil writing with diagonal phone shadow and fingers at bottom."
+    },
+    {
+      "id": "08",
+      "file": "datos/png/08_20261226_212226.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "ruled_lines",
+        "math_fractions_and_braces",
+        "colored_box_borders",
+        "arrows_diagram",
+        "bleed_through",
+        "right_edge_clipped"
+      ],
+      "expected_lines": [
+        "4",
+        "A",
+        "SANTIAGO DE CHILE 33 S 72 O",
+        "LONG",
+        "LAT",
+        "ASUNCION 25 S 57 O",
+        "LONG",
+        "LAT",
+        "B ROMA AL SUDOESTE DE MOSCU",
+        "MADRID AL NORESTE DE BUENOS AIRE",
+        "5 A",
+        "BSAS MADAGASCAR",
+        "MADAGASCAR TOKYO 9 CM 12500 KM"
+      ],
+      "key_words": [
+        "SANTIAGO", "DE", "CHILE", "LONG", "LAT", "ASUNCION",
+        "ROMA", "AL", "SUDOESTE", "MOSCU", "MADRID", "NORESTE",
+        "BUENOS", "BSAS", "MADAGASCAR", "TOKYO"
+      ],
+      "notes": "Geography coordinate math page with crisp black pen, curly braces, fraction bars, arrows and boxed answers."
+    },
+    {
+      "id": "09",
+      "file": "datos/png/09_20261226_212254.png",
+      "category": "cover_or_printed",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "sparse_cover_page",
+        "giant_heading_mixed_scale",
+        "ruled_lines",
+        "spiral_binding_left",
+        "wooden_desk_top",
+        "fingers_bottom"
+      ],
+      "expected_lines": [
+        "HISTORIA",
+        "CON",
+        "MANUEL",
+        "DE LA TORRE"
+      ],
+      "key_words": [
+        "HISTORIA", "CON", "MANUEL", "DE", "LA", "TORRE"
+      ],
+      "notes": "Sparse subject divider cover page with huge thin 'HISTORIA' across top (~4x taller than body text 'CON: MANUEL DE LA TORRE')."
+    },
+    {
+      "id": "10",
+      "file": "datos/png/10_20261226_212300.png",
+      "category": "cover_or_printed",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "printed_lowercase_exam",
+        "word_search_grid",
+        "green_highlighter",
+        "wooden_desk_top",
+        "fingers_bottom"
+      ],
+      "expected_lines": [
+        "NICOLAS CARDEMIL"
+      ],
+      "key_words": [
+        "NICOLAS", "CARDEMIL"
+      ],
+      "notes": "Printed History Unit 1 exam sheet with word-search grid highlighted in neon green and handwritten name at top."
+    },
+    {
+      "id": "11",
+      "file": "datos/png/11_20261226_212302.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "ruled_lines",
+        "margin_logo",
+        "fingers_bottom",
+        "peeking_page_top",
+        "crossed_out_line",
+        "right_edge_clipped",
+        "green_checkmarks"
+      ],
+      "expected_lines": [
+        "NICOLAS CARDEMIL 1 ET",
+        "1 EN LA HOJA",
+        "2",
+        "2 A FALSO TIENE LA SUBJETIVIDAD",
+        "QUE LA CUENTA",
+        "2 B VERDADERO GRACIAS A LA BIPED",
+        "LOS HOMO CAMINAR LARGAS DIST",
+        "Y EXTENDERSE POR EL MUNDO",
+        "2 C FALSO ESO LO DECIA LAM",
+        "2 D FALSO SE DESARROLLO EL TRU",
+        "POR OBJETOS NO DINERO",
+        "3 EN LA HOJA C A P",
+        "4 ORAL"
+      ],
+      "key_words": [
+        "NICOLAS", "CARDEMIL", "FALSO", "TIENE", "LA", "SUBJETIVIDAD",
+        "QUE", "CUENTA", "VERDADERO", "GRACIAS", "LOS", "HOMO", "CAMINAR",
+        "LARGAS", "EXTENDERSE", "POR", "EL", "MUNDO", "ESO", "LO",
+        "DECIA", "SE", "DESARROLLO", "OBJETOS", "NO", "DINERO",
+        "EN", "HOJA", "ORAL"
+      ],
+      "notes": "Clean black pen History exam answers; 2 lines from the underlying page peek at the very top margin."
+    },
+    {
+      "id": "12",
+      "file": "datos/png/12_20261226_212304.png",
+      "category": "cover_or_printed",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "printed_lowercase_exam",
+        "teacher_green_annotations",
+        "wooden_desk_bottom",
+        "fingers_bottom"
+      ],
+      "expected_lines": [
+        "EXAMEN DE HISTORIA UNIDAD 2"
+      ],
+      "key_words": [
+        "EXAMEN", "HISTORIA", "UNIDAD"
+      ],
+      "notes": "Printed lowercase History Unit 2 exam prompt sheet."
+    },
+    {
+      "id": "13",
+      "file": "datos/png/13_20261226_212306.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "ruled_lines",
+        "green_highlighter",
+        "fingers_bottom",
+        "wooden_desk_bottom",
+        "zero_word_spacing",
+        "touching_letters",
+        "teacher_cursive_note"
+      ],
+      "expected_lines": [
+        "LOS GOBERNANTES EMPEZARON A NECESITAR",
+        "FUNCIONARIOS ADMINISTRADORES ETC",
+        "CUANDO EMPEZARON A APARECER LOS",
+        "ESTADOS TERRITORIALES PORQUE",
+        "YA HABIA MAS HABITANTES DISTANCIA",
+        "ENTRE CIUDADES POR LO QUE EL",
+        "REY NO PODIA HACER QUE SUS ORDENES",
+        "LLEGUEN A TODOS EL SOLO POR LO",
+        "QUE DELEGABA MUCHAS TAREAS",
+        "2 LA ESPECIALIZACION LABORAL HIZO",
+        "QUE PUDIERA HABER UN PODER",
+        "CENTRALIZADO UN EJERCITO FUERTE",
+        "Y PROFESIONAL TAMBIEN PERMITIO QUE",
+        "LAS CIUDADES PUDIERAN PRODUCIR MAS",
+        "BIENES DIFERENTES A LA AGRICULTURA",
+        "3 EL POLITEISMO CREIA EN MULTIPLES",
+        "DIOSES Y MITOS LEYENDAS QUE EXPLI",
+        "CABAN FENOMENOS Y EL MONOTEISMO",
+        "TENIA UN SOLO DIOS ADEMAS",
+        "ESTABLECIA MULTIPLES LEYES",
+        "MORALES MANDAMIENTOS Y EXPLICABA",
+        "LA CREACION DEL MUNDO",
+        "LA FIGURA DEL REY FUE CAMBIANDO",
+        "CON EL TIEMPO ESTAS SON SUS DIFER",
+        "ETAPAS"
+      ],
+      "key_words": [
+        "LOS", "GOBERNANTES", "EMPEZARON", "NECESITAR", "FUNCIONARIOS",
+        "ADMINISTRADORES", "CUANDO", "APARECER", "ESTADOS", "TERRITORIALES",
+        "PORQUE", "HABIA", "MAS", "HABITANTES", "DISTANCIA", "ENTRE",
+        "CIUDADES", "POR", "LO", "QUE", "EL", "REY", "NO", "PODIA",
+        "HACER", "SUS", "LLEGUEN", "TODOS", "SOLO", "DELEGABA", "MUCHAS",
+        "TAREAS", "ESPECIALIZACION", "LABORAL", "HIZO", "PUDIERA", "HABER",
+        "PODER", "CENTRALIZADO", "EJERCITO", "FUERTE", "PROFESIONAL",
+        "TAMBIEN", "PERMITIO", "LAS", "PUDIERAN", "PRODUCIR", "BIENES",
+        "DIFERENTES", "AGRICULTURA", "POLITEISMO", "CREIA", "EN", "MULTIPLES",
+        "DIOSES", "MITOS", "LEYENDAS", "FENOMENOS", "MONOTEISMO", "TENIA",
+        "UN", "DIOS", "ADEMAS", "ESTABLECIA", "LEYES", "MORALES",
+        "MANDAMIENTOS", "EXPLICABA", "CREACION", "DEL", "MUNDO",
+        "FIGURA", "CAMBIANDO", "CON", "TIEMPO", "ETAPAS"
+      ],
+      "notes": "Full History Unit 2 page upright with heavy neon-green highlighter streaks and dense uppercase text."
+    },
+    {
+      "id": "14",
+      "file": "datos/png/14_20261226_212307.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "ruled_lines",
+        "green_highlighter",
+        "fingers_bottom",
+        "wooden_desk_bottom",
+        "touching_letters",
+        "green_checkmarks"
+      ],
+      "expected_lines": [
+        "SEGUIMO",
+        "6 VERDADERO LOS ASIRIOS GOBERNABAN",
+        "POR MIEDO INVADIAN Y DEPORTABAN",
+        "POBLACIONES ENTERAS ESCLABIZABAN",
+        "Y MALTRATABAN A CUALQUIER REBELDE",
+        "7 VERDADERO LOS IMPERIOS INTENTABAN",
+        "SOLUCIONAR LA CRISIS DEL 1200 MEDIANTE",
+        "UN IMPERIO UNIVERSAL PORQUE CONSIDERA",
+        "QUE LOS ANTIGUOS IMPERIOS CAYERON",
+        "POR INTENTAR CONVIVIR CON LOS OTROS",
+        "C",
+        "8 A",
+        "9 B"
+      ],
+      "key_words": [
+        "VERDADERO", "LOS", "ASIRIOS", "GOBERNABAN", "POR", "MIEDO",
+        "INVADIAN", "DEPORTABAN", "POBLACIONES", "ENTERAS", "MALTRATABAN",
+        "CUALQUIER", "REBELDE", "IMPERIOS", "INTENTABAN", "SOLUCIONAR",
+        "LA", "CRISIS", "DEL", "1200", "MEDIANTE", "UN", "IMPERIO",
+        "UNIVERSAL", "PORQUE", "QUE", "ANTIGUOS", "CAYERON", "INTENTAR",
+        "CONVIVIR", "CON", "OTROS"
+      ],
+      "notes": "Clean History Unit 2 continuation with neon-green highlighter and large blank area below."
+    },
+    {
+      "id": "15",
+      "file": "datos/png/15_20261226_212325.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 270,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "sideways_270_cw",
+        "ruled_lines",
+        "green_highlighter",
+        "fingers_bottom",
+        "right_edge_clipped",
+        "touching_letters"
+      ],
+      "expected_lines": [
+        "A",
+        "1 LOS GOBERNANTES EMPEZARON A NECESITA",
+        "FUNCIONARIOS ADMINISTRADORES",
+        "CUANDO EMPEZARON A APARECER LO",
+        "ESTADOS TERRITORIALES PORQUE",
+        "YA HABIA MAS HABITANTES DIS",
+        "ENTRE CIUDADES POR LO QUE EL",
+        "REY NO PODIA HACER QUE SUS OR",
+        "LLEGUEN A TODOS EL SOLO POR LO",
+        "QUE DELEGABA MUCHAS TARE",
+        "2 LA ESPECIALIZACION LABORAL",
+        "QUE PUDIERA HABER UN PODER",
+        "CENTRALIZADO UN EJERCITO FU",
+        "Y PROFESIONAL TAMBIEN PERMITIO",
+        "LAS CIUDADES PUDIERAN PRODUCIR",
+        "BIENES DIFERENTES A LA AGRIC",
+        "3 EL POLITEISMO CREIA EN MULTI",
+        "DIOSES Y MITOS LEYENDAS QUE",
+        "CABAN FENOMENOS Y EL MONOTE",
+        "TENIA UN SOLO DIOS ADEMAS",
+        "ESTABLECIA MULTIPLES LEYE",
+        "MORALES MANDAMIENTOS Y EX",
+        "LA CREACION DEL MUNDO",
+        "4 LA FIGURA DEL REY FUE CAMB",
+        "CON EL TIEMPO EST SON",
+        "ETAPAS",
+        "DAR VUELTA LA PAGINA"
+      ],
+      "key_words": [
+        "LOS", "GOBERNANTES", "EMPEZARON", "FUNCIONARIOS", "ADMINISTRADORES",
+        "CUANDO", "APARECER", "ESTADOS", "TERRITORIALES", "PORQUE", "HABIA",
+        "MAS", "HABITANTES", "ENTRE", "CIUDADES", "POR", "LO", "QUE", "EL",
+        "REY", "NO", "PODIA", "HACER", "SUS", "LLEGUEN", "TODOS", "SOLO",
+        "DELEGABA", "MUCHAS", "ESPECIALIZACION", "LABORAL", "PUDIERA", "HABER",
+        "PODER", "CENTRALIZADO", "EJERCITO", "PROFESIONAL", "TAMBIEN",
+        "PERMITIO", "LAS", "PUDIERAN", "PRODUCIR", "BIENES", "DIFERENTES",
+        "POLITEISMO", "CREIA", "EN", "DIOSES", "MITOS", "LEYENDAS",
+        "FENOMENOS", "TENIA", "UN", "DIOS", "ADEMAS", "ESTABLECIA",
+        "MULTIPLES", "MORALES", "MANDAMIENTOS", "CREACION", "DEL", "MUNDO",
+        "FIGURA", "FUE", "CON", "TIEMPO", "ETAPAS", "VUELTA", "PAGINA"
+      ],
+      "notes": "Sideways (needs 270 CW = 90 CCW) capture of same History page as 13, slightly more clipped on right margin."
+    },
+    {
+      "id": "16",
+      "file": "datos/png/16_20261226_212329.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 270,
+      "skew_approx_deg": 18,
+      "challenges": [
+        "sideways_270_cw",
+        "severe_skew_18deg",
+        "curled_page",
+        "spiral_binding_right",
+        "neighbor_page_visible",
+        "green_highlighter",
+        "ruled_lines",
+        "left_edge_clipped"
+      ],
+      "expected_lines": [
+        "REY SACERDOTE EN LAS SOCIEDADES ANTIGUA",
+        "LA FIGURA MAS IMPORTANTE ERA EL",
+        "SACERDOTE PORQUE PODIA HABLAR",
+        "CON LOS DIOSES POR LO QUE PODIA",
+        "RECLAMAR EL MONOPOLIO DE LA COACCION FISICA",
+        "EL RESTO SIN EMBARGO ESTE REY",
+        "ENIA QUE SER EMPATICO AYUDAR",
+        "ERDONAR PORQUE SU PODER ERA EL",
+        "AMOR Y LA ADORACION",
+        "GUERRERO ESTE REY TENIA PODER",
+        "ONOPOLIO DE LA COACCION FISICA PORQUE",
+        "EL MAS IMPORTANTE EN UNA GUERRA",
+        "LO QUE SU PODER NO RESIDIA",
+        "AMOR SINO EN EL MIEDO Y LA",
+        "POR LO QUE NO PERDONABA COMO",
+        "TENIA PODER SIMPLEMENTE",
+        "RALIZARSE CONTROLAR EL",
+        "GOBERNABA POR MIEDO",
+        "DE SUPRIMIR CUALQUIER",
+        "SIN MOVER UN DEDO",
+        "LOS HEBREOS FUERON",
+        "EN PRACTICAR UNA",
+        "MONOTEISTA QUE ESTABLECIA",
+        "Y MORALES"
+      ],
+      "key_words": [
+        "REY", "SACERDOTE", "EN", "LAS", "SOCIEDADES", "LA", "FIGURA", "MAS",
+        "IMPORTANTE", "ERA", "EL", "PORQUE", "PODIA", "HABLAR", "CON", "LOS",
+        "DIOSES", "POR", "LO", "QUE", "RECLAMAR", "MONOPOLIO", "DE", "COACCION",
+        "FISICA", "RESTO", "SIN", "EMBARGO", "ESTE", "SER", "EMPATICO",
+        "AYUDAR", "SU", "PODER", "AMOR", "ADORACION", "GUERRERO", "TENIA",
+        "UNA", "GUERRA", "NO", "RESIDIA", "SINO", "MIEDO", "PERDONABA", "COMO",
+        "SIMPLEMENTE", "CONTROLAR", "GOBERNABA", "SUPRIMIR", "CUALQUIER",
+        "MOVER", "UN", "DEDO", "HEBREOS", "FUERON", "PRACTICAR", "MONOTEISTA",
+        "ESTABLECIA", "MORALES"
+      ],
+      "notes": "Hardest geometry page: rotated 270 CW AND tilted ~18 deg CW on a curled sheet with neighbor page + spiral visible."
+    },
+    {
+      "id": "17",
+      "file": "datos/png/17_20261226_212330.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 270,
+      "skew_approx_deg": -7,
+      "challenges": [
+        "sideways_270_cw",
+        "moderate_skew_7deg",
+        "ruled_lines",
+        "green_highlighter",
+        "margin_logo",
+        "wooden_desk_top",
+        "fingers_bottom",
+        "right_edge_clipped"
+      ],
+      "expected_lines": [
+        "SEGUIMO",
+        "6 VERDADERO LOS ASIRIOS GOBERNABAN",
+        "POR MIEDO INVADIAN Y DEPORTABA",
+        "POBLACIONES ENTERAS ESCLABI",
+        "Y MALTRATABAN A CUALQUIER",
+        "7 VERDADERO LOS IMPERIOS INTENTA",
+        "SOLUCIONAR LA CRISIS DEL 1200 ME",
+        "UN IMPERIO UNIVERSAL PORQUE",
+        "QUE LOS ANTIGUOS IMPERIOS CA",
+        "POR INTENTAR CONVIVIR CON LOS OT",
+        "C",
+        "8 A",
+        "9 B"
+      ],
+      "key_words": [
+        "VERDADERO", "LOS", "ASIRIOS", "GOBERNABAN", "POR", "MIEDO",
+        "INVADIAN", "POBLACIONES", "ENTERAS", "MALTRATABAN", "CUALQUIER",
+        "IMPERIOS", "SOLUCIONAR", "LA", "CRISIS", "DEL", "1200", "UN",
+        "IMPERIO", "UNIVERSAL", "PORQUE", "QUE", "ANTIGUOS", "INTENTAR",
+        "CONVIVIR", "CON"
+      ],
+      "notes": "Sideways (270 CW) tilted (~-7 deg) capture of same sheet as 14."
+    },
+    {
+      "id": "18",
+      "file": "datos/png/18_20261226_212359.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 270,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "sideways_270_cw",
+        "ruled_lines",
+        "green_highlighter",
+        "spiral_binding_left",
+        "wooden_desk_top",
+        "fingers_bottom",
+        "crossed_out_line",
+        "right_edge_clipped"
+      ],
+      "expected_lines": [
+        "7 EL TEATRO ERA IMPORTANTE PARA",
+        "PORQUE ERA UNA FORMA DE EDUCAR A LOS",
+        "Y EXPRESAR IDEAS",
+        "8 MACEDONIA LOGRO IMPONERSE SOBRE LAS",
+        "GRIEGAS PORQUE LA GUERRA DEL PELOPON",
+        "DEBILITO TODO EL MUNDO GRIEGO FILIPO II",
+        "DE ALEJANDRO MAGNO UNIFICO MACEDONIA",
+        "UN EJERCITO Y EDUCO A ALEJANDRO COMO",
+        "PARA DAR EL GOLPE FINAL",
+        "VERDADERO O FALSO",
+        "9 F EN ATENAS LA DEMOCRACIA SIGUIO",
+        "MUJERES EXTRANJEROS Y ESCLAVOS SIN",
+        "SOLON ABOLIO LA ESCLAVITUD POR DEUDA",
+        "10 F TRAS LA GUERRA DEL PELOPONESO",
+        "QUEDO SEPARADO Y DEBILITADO PERMI",
+        "EL ACENSO DE MACEDONIA"
+      ],
+      "key_words": [
+        "EL", "TEATRO", "ERA", "IMPORTANTE", "PARA", "PORQUE", "UNA", "FORMA",
+        "DE", "EDUCAR", "LOS", "EXPRESAR", "IDEAS", "MACEDONIA", "LOGRO",
+        "IMPONERSE", "SOBRE", "LAS", "GRIEGAS", "LA", "GUERRA", "DEL",
+        "DEBILITO", "TODO", "MUNDO", "GRIEGO", "FILIPO", "ALEJANDRO", "MAGNO",
+        "UNIFICO", "UN", "EJERCITO", "EDUCO", "COMO", "DAR", "GOLPE", "FINAL",
+        "VERDADERO", "FALSO", "EN", "ATENAS", "DEMOCRACIA", "SIGUIO", "MUJERES",
+        "EXTRANJEROS", "ESCLAVOS", "SIN", "SOLON", "ABOLIO", "ESCLAVITUD",
+        "POR", "DEUDA", "TRAS", "PELOPONESO", "QUEDO", "SEPARADO", "DEBILITADO",
+        "ACENSO"
+      ],
+      "notes": "Sideways (270 CW) Greece/Macedonia History answers with neon-green highlighter and spiral left."
+    },
+    {
+      "id": "19",
+      "file": "datos/png/19_20261226_212407.png",
+      "category": "cover_or_printed",
+      "true_rot_cw": 270,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "sideways_270_cw",
+        "printed_lowercase_exam",
+        "wooden_desk_top",
+        "overwritten_handwriting"
+      ],
+      "expected_lines": [
+        "NICOLAS B CARDEMIL"
+      ],
+      "key_words": [
+        "NICOLAS", "CARDEMIL"
+      ],
+      "notes": "Sideways printed History Unit 3 exam prompt sheet."
+    },
+    {
+      "id": "20",
+      "file": "datos/png/20_20261226_212413.png",
+      "category": "handwritten_page",
+      "true_rot_cw": 180,
+      "skew_approx_deg": -26,
+      "challenges": [
+        "upside_down_180",
+        "severe_skew_26deg",
+        "ruled_lines",
+        "wooden_desk_corners",
+        "zero_word_spacing",
+        "touching_letters",
+        "green_checkmarks"
+      ],
+      "expected_lines": [
+        "V O F",
+        "A FALSO EL REY ERA ACONSEJADO POR EL SENADO",
+        "AUNQUE AL FINAL DEL DIA LA DECISION RECAIA EN EL",
+        "B FALSO LA MUERTE DE JULIO CESAR CAUSO MAS GUERRAS",
+        "CIVILES LO QUE TERMINO CON LA DESIGNACION DE",
+        "OCTAVIO AUGUSTO",
+        "C VERDADERO EL LATIN ORIGINO EL ESPAÑOL PORTUGES",
+        "FRANCES ITALIANO ETC Y TERMINOS TECNICOS CIENTIFICOS",
+        "D FALSO LOS GERMANOS FUERON TAN SOLO LA GOTA QUE",
+        "REBALSO EL VASO LO QUE NO FUNCIONABA ERA EL SISTEMA",
+        "ROMA SE COMPORTABA COMO IMPERIO CON CONQUISTAS QUE",
+        "TRAIAN ORO Y ESCLAVOS PERO ESO NO PASABA DESDE TRAJANO",
+        "CUANDO ADRIANO DECIDIO TERMINAR LA EXPANSION"
+      ],
+      "key_words": [
+        "FALSO", "EL", "REY", "ERA", "ACONSEJADO", "POR", "SENADO",
+        "AUNQUE", "AL", "FINAL", "DEL", "DIA", "LA", "DECISION", "RECAIA",
+        "EN", "MUERTE", "DE", "JULIO", "CESAR", "CAUSO", "MAS", "GUERRAS",
+        "CIVILES", "LO", "QUE", "TERMINO", "CON", "DESIGNACION", "OCTAVIO",
+        "AUGUSTO", "VERDADERO", "LATIN", "ORIGINO", "ESPAÑOL", "PORTUGES",
+        "FRANCES", "ITALIANO", "ETC", "TERMINOS", "TECNICOS", "CIENTIFICOS",
+        "LOS", "GERMANOS", "FUERON", "TAN", "SOLO", "GOTA", "REBALSO", "VASO",
+        "NO", "FUNCIONABA", "SISTEMA", "ROMA", "SE", "COMPORTABA", "COMO",
+        "IMPERIO", "CONQUISTAS", "TRAIAN", "ORO", "ESCLAVOS", "PERO", "ESO",
+        "PASABA", "DESDE", "TRAJANO", "CUANDO", "ADRIANO", "DECIDIO",
+        "TERMINAR", "EXPANSION"
+      ],
+      "notes": "Rome History answers: UPSIDE-DOWN (180 deg) AND tilted ~-26 deg CCW on ruled paper (NOT grid paper!). Tests 180 deg auto-orientation + wide deskew."
+    },
+    {
+      "id": "21",
+      "file": "datos/png/21_20261227_120242.png",
+      "category": "letter_sheet",
+      "true_rot_cw": 270,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "sideways_270_cw",
+        "character_drill_sheet",
+        "red_pen_group_boxes",
+        "spiral_binding_middle",
+        "wooden_desk_edges"
+      ],
+      "expected_lines": [],
+      "key_words": [],
+      "notes": "Two-page spiral spread of boxed repeated character drills (B,C,D,M,K,Ñ,P,Q,U,X,W and 1..9,0,Z). Used for glyph segmentation/orientation checks, not prose WER."
+    },
+    {
+      "id": "22",
+      "file": "datos/png/22_20261227_124229.png",
+      "category": "letter_sheet",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 0,
+      "challenges": [
+        "character_drill_sheet",
+        "ruled_lines",
+        "diagonal_shadow",
+        "spiral_binding_right",
+        "wooden_desk_top"
+      ],
+      "expected_lines": [
+        "J J J J J J J J J J J",
+        "J J J J J J J J J J J J",
+        "J J J J J J J J J J J J",
+        "H H H H H H H H H H H H H H H H H H H",
+        "H H H H H H H H H H H H H H H H H H",
+        "F F F F F F F F F F F F F F F F F",
+        "F F F F F F F F F F F F F F",
+        "G G G G G G G G G G G G G G G G",
+        "G G G G G G G G G G G G G G G",
+        "Y Y Y Y Y Y Y Y Y Y Y Y Y Y Y",
+        "Y Y Y Y Y Y Y Y Y Y Y Y Y"
+      ],
+      "key_words": [],
+      "notes": "Single-page character drill rows (J, H, F, G, Y). Clean test for single-letter accuracy and ruled-line removal."
+    },
+    {
+      "id": "amigos",
+      "file": "bench/fixtures/amigos_photo.jpg",
+      "category": "real_photo",
+      "true_rot_cw": 90,
+      "skew_approx_deg": 6,
+      "challenges": [
+        "sideways_90_cw",
+        "glossy_plastic_sleeve",
+        "glare_specks",
+        "thick_black_frame",
+        "red_serif_display_font",
+        "diagonal_shadow",
+        "dark_background_edges"
+      ],
+      "expected_lines": [
+        "MIS",
+        "MEJORES",
+        "AMIGOS"
+      ],
+      "key_words": [
+        "MIS", "MEJORES", "AMIGOS"
+      ],
+      "notes": "Clean photo crop extracted from user screenshot media_1798414365942_f19f2c9b.jpg. Red bold serif title inside black frame & glossy plastic sleeve rotated 90 deg CCW (needs 90 CW)."
+    },
+    {
+      "id": "cartel",
+      "file": "C:/Users/nibec/.gemini/antigravity/brain/01a169bc-b498-4332-9ff1-a96a08554730/scratch/test_cartel.jpg",
+      "category": "real_photo",
+      "true_rot_cw": 0,
+      "skew_approx_deg": 2,
+      "challenges": [
+        "light_text_dark_bg",
+        "red_border",
+        "icon_noise",
+        "small_footer_text"
+      ],
+      "expected_lines": [
+        "RECORDA",
+        "QUE NO ESTA",
+        "PERMITIDO",
+        "FUMAR EN",
+        "EL SHOPPING"
+      ],
+      "key_words": [
+        "RECORDA", "QUE", "NO", "ESTA", "PERMITIDO", "FUMAR", "EN", "EL", "SHOPPING"
+      ],
+      "notes": "Dark sign regression guard (white sans-serif text on dark charcoal sign with red border)."
+    }
+  ]
+}

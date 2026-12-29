@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Handware — Recortador Manual</title>
+  <style>
+    :root {
+      --paper: #f7f4ee;
+      --card: #fffdf9;
+      --ink: #1a1917;
+      --muted: #6e6a63;
+      --border: #1a1917;
+      --soft-border: #d8d2c7;
+      --accent: #2563eb;
+      --ok: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--card);
+      border-bottom: 2px solid var(--border);
+      flex-wrap: wrap;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    select, button {
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 6px 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    button:hover { background: #efebe3; }
+    .btn-accent {
+      background: var(--ink);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-accent:hover { background: #333; }
+    .spacer { flex: 1; }
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .stage-wrap {
+      position: relative;
+      background: #232220;
+      overflow: hidden;
+      cursor: crosshair;
+      user-select: none;
+    }
+    #stage {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    aside {
+      background: var(--card);
+      border-left: 2px solid var(--border);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .box-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .preview-card {
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: var(--paper);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    #previewImg {
+      width: 144px;
+      height: 144px;
+      background: #000;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      image-rendering: pixelated;
+      object-fit: contain;
+    }
+    .status-pill {
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-align: center;
+      min-height: 1.2em;
+    }
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.82rem;
+    }
+    .controls label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .counts-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+    .chip {
+      border: 1px solid var(--soft-border);
+      border-radius: 5px;
+      padding: 4px 2px;
+      text-align: center;
+      font-size: 0.72rem;
+      background: #fff;
+      cursor: pointer;
+    }
+    .chip strong { display: block; font-size: 0.85rem; }
+    .chip.has { border-color: var(--ok); background: #ecfdf5; }
+    .chip:hover { border-color: var(--ink); }
+
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      background: var(--ink);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      opacity: 0;
+      transition: opacity 0.15s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Recortador Manual</h1>
+    <select id="pageSelect"></select>
+    <button id="btnRotate" title="Rotar 90° horario">↻ Rotar 90°</button>
+    <button id="btnFit" title="Ajustar hoja a pantalla">Ajustar vista</button>
+    <button id="btnUndo" title="Deshacer último recorte (Ctrl+Z)">↶ Deshacer</button>
+    <span class="spacer"></span>
+    <span class="hint">Izq: marcar letra · Der / Espacio: mover · Rueda: zoom · Tecla A–Z / Ñ / 0–9: guardar</span>
+  </header>
+
+  <main>
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="stage"></canvas>
+    </div>
+
+    <aside>
+      <div>
+        <div class="box-title">Vista previa 64×64 (contrato)</div>
+        <div class="preview-card">
+          <img id="previewImg" alt="Preview 64x64" />
+          <div class="status-pill" id="statusPill">Arrastrá sobre una letra</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="box-title">Ajuste de tinta</div>
+        <label>
+          Sensibilidad (C): <strong id="cVal">12</strong>
+        </label>
+        <input type="range" id="rangeC" min="4" max="28" value="12" />
+        <label>
+          <span>Quitar renglón horizontal</span>
+          <input type="checkbox" id="chkLines" checked />
+        </label>
+      </div>
+
+      <div>
+        <div class="box-title">Dataset guardado (<span id="totalCount">0</span>)</div>
+        <div class="counts-grid" id="countsGrid"></div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const CLASSES = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ0123456789".split("");
+    const stageWrap = document.getElementById("stageWrap");
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const pageSelect = document.getElementById("pageSelect");
+    const previewImg = document.getElementById("previewImg");
+    const statusPill = document.getElementById("statusPill");
+    const rangeC = document.getElementById("rangeC");
+    const cVal = document.getElementById("cVal");
+    const chkLines = document.getElementById("chkLines");
+    const countsGrid = document.getElementById("countsGrid");
+    const totalCount = document.getElementById("totalCount");
+    const toast = document.getElementById("toast");
+
+    let pages = [];
+    let currentPage = "";
+    let currentRot = 0;
+    let img = new Image();
+    let imgLoaded = false;
+    let labels = [];
+
+    // Viewport transform
+    let zoom = 1;
+    let panX = 0;
+    let panY = 0;
+
+    // Interaction state
+    let mode = null; // "box" | "pan"
+    let spaceDown = false;
+    let dragStart = null;
+    let activeBox = null; // {x, y, w, h} in image coordinates
+    let previewOk = false;
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 1600);
+    }
+
+    function resizeCanvas() {
+      canvas.width = stageWrap.clientWidth;
+      canvas.height = stageWrap.clientHeight;
+      draw();
+    }
+    window.addEventListener("resize", resizeCanvas);
+
+    function fitImage() {
+      if (!imgLoaded) return;
+      const sx = (canvas.width - 32) / img.width;
+      const sy = (canvas.height - 32) / img.height;
+      zoom = Math.min(sx, sy);
+      panX = (canvas.width - img.width * zoom) / 2;
+      panY = (canvas.height - img.height * zoom) / 2;
+      draw();
+    }
+
+    function screenToImage(sx, sy) {
+      return {
+        x: (sx - panX) / zoom,
+        y: (sy - panY) / zoom,
+      };
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!imgLoaded) return;
+
+      ctx.save();
+      ctx.translate(panX, panY);
+      ctx.scale(zoom, zoom);
+      ctx.drawImage(img, 0, 0);
+
+      // Dibujar cajas ya guardadas en esta página y rotación
+      for (const item of labels) {
+        if (item.page !== currentPage || item.rot !== (currentRot % 4)) continue;
+        const [bx, by, bw, bh] = item.bbox;
+        ctx.strokeStyle = "rgba(21, 128, 61, 0.9)";
+        ctx.lineWidth = Math.max(1.5, 2 / zoom);
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.fillStyle = "rgba(21, 128, 61, 0.85)";
+        const fs = Math.max(11, 13 / zoom);
+        ctx.font = `bold ${fs}px sans-serif`;
+        ctx.fillText(item.label, bx + 2, by - 3 / zoom);
+      }
+
+      // Dibujar caja activa
+      if (activeBox) {
+        ctx.strokeStyle = "#2563eb";
+        ctx.lineWidth = Math.max(2, 2.5 / zoom);
+        ctx.fillStyle = "rgba(37, 99, 235, 0.12)";
+        ctx.fillRect(activeBox.x, activeBox.y, activeBox.w, activeBox.h);
+        ctx.strokeRect(activeBox.x, activeBox.y, activeBox.w, activeBox.h);
+      }
+
+      ctx.restore();
+    }
+
+    async function requestPreview() {
+      if (!activeBox || activeBox.w < 6 || activeBox.h < 6) {
+        previewImg.removeAttribute("src");
+        previewOk = false;
+        statusPill.textContent = "Arrastrá sobre una letra";
+        return;
+      }
+      const res = await fetch("/api/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          page: currentPage,
+          rot: currentRot,
+          x: activeBox.x,
+          y: activeBox.y,
+          w: activeBox.w,
+          h: activeBox.h,
+          c: Number(rangeC.value),
+          removeLines: chkLines.checked,
+          size: 64,
+        }),
+      });
+      const data = await res.json();
+      previewOk = Boolean(data.ok);
+      if (data.ok) {
+        previewImg.src = data.dataUrl;
+        statusPill.textContent = "Apretá la tecla (A–Z, Ñ, 0–9) para guardar";
+      } else {
+        previewImg.removeAttribute("src");
+        statusPill.textContent = "Sin tinta detectada (probá bajar C)";
+      }
+    }
+
+    async function saveLabel(ch) {
+      if (!activeBox || !previewOk) {
+        showToast("Primero marcá una letra válida.");
+        return;
+      }
+      const res = await fetch("/api/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          page: currentPage,
+          rot: currentRot,
+          label: ch,
+          x: activeBox.x,
+          y: activeBox.y,
+          w: activeBox.w,
+          h: activeBox.h,
+          c: Number(rangeC.value),
+          removeLines: chkLines.checked,
+          size: 64,
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        labels.push(data.item);
+        activeBox = null;
+        previewOk = false;
+        previewImg.removeAttribute("src");
+        statusPill.textContent = `Guardada "${ch}" ✓ — marcá la siguiente`;
+        renderCounts();
+        draw();
+        showToast(`Guardada "${ch}" (total: ${data.total})`);
+      }
+    }
+
+    async function undoLast() {
+      const res = await fetch("/api/undo", { method: "POST" });
+      const data = await res.json();
+      if (data.ok) {
+        labels.pop();
+        renderCounts();
+        draw();
+        showToast(`Borrada "${data.removed.label}"`);
+      }
+    }
+
+    function renderCounts() {
+      const map = {};
+      for (const it of labels) map[it.label] = (map[it.label] || 0) + 1;
+      totalCount.textContent = String(labels.length);
+      countsGrid.innerHTML = "";
+      for (const ch of CLASSES) {
+        const n = map[ch] || 0;
+        const div = document.createElement("div");
+        div.className = "chip" + (n > 0 ? " has" : "");
+        div.innerHTML = `<strong>${ch}</strong>${n}`;
+        div.title = `Click para guardar recorte activo como "${ch}"`;
+        div.addEventListener("click", () => saveLabel(ch));
+        countsGrid.appendChild(div);
+      }
+    }
+
+    function loadPage(name, rot) {
+      currentPage = name;
+      currentRot = rot % 4;
+      activeBox = null;
+      previewOk = false;
+      previewImg.removeAttribute("src");
+      imgLoaded = false;
+      img = new Image();
+      img.onload = () => {
+        imgLoaded = true;
+        fitImage();
+      };
+      img.src = `/api/image?name=${encodeURIComponent(name)}&rot=${currentRot}&t=${Date.now()}`;
+    }
+
+    // Mouse / wheel events
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    canvas.addEventListener("mousedown", (e) => {
+      if (!imgLoaded) return;
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+
+      if (e.button === 2 || e.button === 1 || spaceDown) {
+        mode = "pan";
+        dragStart = { sx, sy, panX, panY };
+        stageWrap.style.cursor = "grabbing";
+      } else if (e.button === 0) {
+        mode = "box";
+        const pt = screenToImage(sx, sy);
+        dragStart = pt;
+        activeBox = { x: pt.x, y: pt.y, w: 0, h: 0 };
+      }
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!mode) return;
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+
+      if (mode === "pan") {
+        panX = dragStart.panX + (sx - dragStart.sx);
+        panY = dragStart.panY + (sy - dragStart.sy);
+        draw();
+      } else if (mode === "box") {
+        const pt = screenToImage(sx, sy);
+        activeBox = {
+          x: Math.min(dragStart.x, pt.x),
+          y: Math.min(dragStart.y, pt.y),
+          w: Math.abs(pt.x - dragStart.x),
+          h: Math.abs(pt.y - dragStart.y),
+        };
+        draw();
+      }
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!mode) return;
+      const prev = mode;
+      mode = null;
+      stageWrap.style.cursor = spaceDown ? "grab" : "crosshair";
+      if (prev === "box") requestPreview();
+    });
+
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      if (!imgLoaded) return;
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+      const newZoom = Math.max(0.15, Math.min(12, zoom * factor));
+      panX = sx - (sx - panX) * (newZoom / zoom);
+      panY = sy - (sy - panY) * (newZoom / zoom);
+      zoom = newZoom;
+      draw();
+    }, { passive: false });
+
+    // Keyboard shortcuts
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        spaceDown = true;
+        stageWrap.style.cursor = "grab";
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undoLast();
+        return;
+      }
+      if (e.key === "Escape") {
+        activeBox = null;
+        previewOk = false;
+        previewImg.removeAttribute("src");
+        draw();
+        return;
+      }
+      const key = e.key.toUpperCase();
+      if (CLASSES.includes(key)) {
+        e.preventDefault();
+        saveLabel(key);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "Space") {
+        spaceDown = false;
+        stageWrap.style.cursor = "crosshair";
+      }
+    });
+
+    // UI controls
+    pageSelect.addEventListener("change", () => {
+      const p = pages.find((x) => x.name === pageSelect.value);
+      loadPage(p.name, p.defaultRot);
+    });
+    document.getElementById("btnRotate").addEventListener("click", () => {
+      loadPage(currentPage, (currentRot + 1) % 4);
+    });
+    document.getElementById("btnFit").addEventListener("click", fitImage);
+    document.getElementById("btnUndo").addEventListener("click", undoLast);
+    rangeC.addEventListener("input", () => {
+      cVal.textContent = rangeC.value;
+      requestPreview();
+    });
+    chkLines.addEventListener("change", requestPreview);
+
+    // Init
+    async function init() {
+      resizeCanvas();
+      const [pRes, lRes] = await Promise.all([
+        fetch("/api/pages").then((r) => r.json()),
+        fetch("/api/labels").then((r) => r.json()),
+      ]);
+      pages = pRes.pages || [];
+      labels = lRes.items || [];
+      for (const p of pages) {
+        const opt = document.createElement("option");
+        opt.value = p.name;
+        opt.textContent = p.name;
+        pageSelect.appendChild(opt);
+      }
+      renderCounts();
+      if (pages.length > 0) {
+        // Arrancar en la página 13 (la más limpia y densa) si existe
+        const start = pages.find((p) => p.name.startsWith("13_")) || pages[0];
+        pageSelect.value = start.name;
+        loadPage(start.name, start.defaultRot);
+      }
+    }
+    init();
+  </script>
+</body>
+</html>
