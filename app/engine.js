@@ -16,7 +16,7 @@
  */
 (() => {
   const SIGLAS_STORAGE_KEY = "handware_siglas_v1";
-  const MODEL_VER = "v9";
+  const MODEL_VER = "v11";
 
   function normalizeWord(str) {
     return String(str || "")
@@ -163,6 +163,14 @@
     ctx.rotate(rad);
     ctx.scale(down, down);
     ctx.drawImage(srcCanvas, -srcCanvas.width * 0.5, -srcCanvas.height * 0.5);
+    c._rotMeta = {
+      srcW: srcCanvas.width,
+      srcH: srcCanvas.height,
+      outW,
+      outH,
+      rad,
+      down,
+    };
     return c;
   }
 
@@ -230,6 +238,9 @@
     constructor() {
       this.session = null;
       this.detectorSession = null;
+      this.orientStage = null;
+      this.regionStage = null;
+      this.splitterStage = null;
       this.glyphSize = 64;
       this.protosData = null;
       this.classes = [];
@@ -293,15 +304,20 @@
         executionProviders: ["wasm"],
       });
 
-      report("Cargando modelo detector multi-escala (detector.onnx)…");
-      try {
-        const detUrl = new URL(`./modelo/detector.onnx?v=${MODEL_VER}`, window.location.href).href;
-        this.detectorSession = await ort.InferenceSession.create(detUrl, {
-          executionProviders: ["wasm"],
-        });
-      } catch (err) {
-        console.warn("Detector neuronal opcional no disponible, usando segmentación clásica:", err);
-        this.detectorSession = null;
+      if (window.HandwareOrientStage) {
+        report("Cargando Etapa 1: orientación (orient.onnx)…");
+        this.orientStage = new window.HandwareOrientStage();
+        await this.orientStage.init(new URL(`./modelo/orient.onnx?v=${MODEL_VER}`, window.location.href).href);
+      }
+      if (window.HandwareRegionStage) {
+        report("Cargando Etapa 2: selector de regiones (region_selector.onnx)…");
+        this.regionStage = new window.HandwareRegionStage();
+        await this.regionStage.init(new URL(`./modelo/region_selector.onnx?v=${MODEL_VER}`, window.location.href).href);
+      }
+      if (window.HandwareSplitterStage) {
+        report("Cargando Etapa 3: divisor de letras (letter_splitter.onnx)…");
+        this.splitterStage = new window.HandwareSplitterStage();
+        await this.splitterStage.init(new URL(`./modelo/letter_splitter.onnx?v=${MODEL_VER}`, window.location.href).href);
       }
 
       report("Cargando prototipos, frecuencias y bigramas…");
@@ -356,7 +372,8 @@
       this.enSorted = [...this.enDict].sort();
 
       this.ready = true;
-      const modeTag = this.detectorSession ? `2 modelos · ${this.glyphSize}px` : `${this.glyphSize}px`;
+      const v2AllReady = Boolean(this.orientStage?.ready && this.regionStage?.ready && this.splitterStage?.ready);
+      const modeTag = v2AllReady ? `v2 · 5 etapas · ${this.glyphSize}px` : `${this.glyphSize}px`;
       report(`Listo · ${modeTag} · ${this.esDict.size.toLocaleString()} ES · ${this.enDict.size.toLocaleString()} EN`);
     }
 
@@ -517,7 +534,13 @@
       if (polarity === "light") {
         for (let i = 0; i < len; i++) {
           const p = i * 4;
-          gray[i] = 0.25 * rgba[p] + 0.65 * rgba[p + 1] + 0.10 * rgba[p + 2];
+          const r = rgba[p];
+          const g = rgba[p + 1];
+          const b = rgba[p + 2];
+          const lum = 0.25 * r + 0.65 * g + 0.10 * b;
+          // Preservar contraste de tinta roja/naranja saturada sobre fondo oscuro (ej. "1984")
+          const redBoost = 0.78 * r + 0.15 * g + 0.07 * b;
+          gray[i] = redBoost > lum ? redBoost : lum;
         }
         return gray;
       }
@@ -541,7 +564,7 @@
       return gray;
     }
 
-    extractInkMask(gray, w, h, thresholdC = 9, polarity = "dark", removeLines = true, rgba = null, fastMode = false, isPilot = false) {
+    extractInkMask(gray, w, h, thresholdC = 9, polarity = "dark", removeLines = true, rgba = null, fastMode = false, isPilot = false, rotMeta = null) {
       const n = w * h;
       const minDim = Math.min(w, h);
       const isLight = polarity === "light";
@@ -560,7 +583,7 @@
           bgSrc[i] = g > m + thresholdC ? m : g;
         }
         // Ventana amplia en letras claras gruesas (SUBE, carteles, portadas oscuras) para evitar halo gris alrededor
-        const win2 = Math.max(55, Math.min(145, Math.round(minDim * 0.11) | 1));
+        const win2 = Math.max(55, Math.min(215, Math.round(minDim * 0.15) | 1));
         bgMed = boxFilterFloat(bgSrc, w, h, win2);
         const effC = Math.max(thresholdC, 9);
         for (let i = 0; i < n; i++) {
@@ -587,7 +610,7 @@
             const m = bgMed[i];
             bgSrc2[i] = g > m + 14 || g < m - thresholdC ? m : g;
           }
-          const win3 = Math.max(85, Math.min(165, Math.round(minDim * 0.13) | 1));
+          const win3 = Math.max(85, Math.min(225, Math.round(minDim * 0.16) | 1));
           bgWide = boxFilterFloat(bgSrc2, w, h, win3);
         }
 
@@ -608,9 +631,9 @@
             if (bm < darkCut) continue;
             const p = i * 4;
             const r = rgba[p], g = rgba[p + 1], b = rgba[p + 2];
-            // Nunca enmascarar amarillo brillante saturado (ej. marcador con texto negro "PRO") como madera marrón
+            // Nunca enmascarar tinta rojiza/bordó/marrón sobre papel claro (bm>=162) ni amarillo brillante ("PRO")
             const isBrightYellow = r >= 175 && g >= 160 && b <= 95 && Math.abs(r - g) <= 32;
-            if (!isBrightYellow && r > g + 12 && g > b + 18 && r - b > 38 && r < 218) continue;
+            if (!isBrightYellow && bm < 162 && r > g + 12 && g > b + 18 && r - b > 38 && r < 218) continue;
             if (!isBrightYellow && bm < warmCut && r > g + 10 && g > b + 10) continue;
           }
           const g = gray[i];
@@ -620,6 +643,30 @@
           const effC = Math.max(thresholdC, bm * 0.042);
           if (diff > effC) {
             ink[i] = Math.min(255, Math.round((diff - effC * 0.35) * 3.8));
+          }
+        }
+      }
+
+      // Borrar bordes artificiales generados por las cuñas de relleno al rotar (deskew)
+      if (rotMeta && rotMeta.outW === w && rotMeta.outH === h && Math.abs(rotMeta.rad) > 0.005) {
+        const cosR = Math.cos(rotMeta.rad);
+        const sinR = Math.sin(rotMeta.rad);
+        const invDown = 1.0 / (rotMeta.down || 1.0);
+        const ocx = w * 0.5;
+        const ocy = h * 0.5;
+        const halfSW = rotMeta.srcW * 0.5 - 4.0;
+        const halfSH = rotMeta.srcH * 0.5 - 4.0;
+        for (let y = 0; y < h; y++) {
+          const dy = (y - ocy) * invDown;
+          const ro = y * w;
+          for (let x = 0; x < w; x++) {
+            if (ink[ro + x] === 0) continue;
+            const dx = (x - ocx) * invDown;
+            const ux = dx * cosR + dy * sinR;
+            const uy = -dx * sinR + dy * cosR;
+            if (ux < -halfSW || ux > halfSW || uy < -halfSH || uy > halfSH) {
+              ink[ro + x] = 0;
+            }
           }
         }
       }
@@ -1087,6 +1134,9 @@
     }
 
     sampleDetectorAffinity(det, prevBox, curBox) {
+      if (prevBox && prevBox.fromSplitter && prevBox.affAfter >= 0 && curBox && curBox.regionId === prevBox.regionId) {
+        return prevBox.affAfter;
+      }
       if (!det) return -1;
       const x0 = prevBox.x + prevBox.w * 0.72;
       const y0 = prevBox.y + prevBox.h * 0.5;
@@ -1737,7 +1787,7 @@
       };
     }
 
-    estimateRadonPeaks(srcCanvas, polarity = "dark", minDeg = -90, maxDeg = 90, medGrayInner = 160) {
+    estimateRadonPeaks(srcCanvas, polarity = "dark", minDeg = -90, maxDeg = 90, medGrayInner = 160, regionMask = null) {
       const smallCv = resizeCanvasToMax(srcCanvas, 360);
       const sw = smallCv.width;
       const sh = smallCv.height;
@@ -1746,13 +1796,24 @@
 
       const useRgbaMask = polarity === "dark" && medGrayInner >= 115 ? smallRgba : null;
       const mask = this.extractInkMask(smallGray, sw, sh, 7, polarity, false, useRgbaMask, true);
-      const mx = Math.max(4, Math.floor(sw * 0.08));
-      const my = Math.max(4, Math.floor(sh * 0.08));
+      const mx = regionMask ? 2 : Math.max(4, Math.floor(sw * 0.08));
+      const my = regionMask ? 2 : Math.max(4, Math.floor(sh * 0.08));
       const rawPts = [];
+      const rmReg = regionMask?.reg || null;
+      const rmW = regionMask?.hmW || 0;
+      const rmH = regionMask?.hmH || 0;
+      const rmMin = regionMask?.minScore ?? 0.24;
       for (let y = my; y < sh - my; y++) {
         const ro = y * sw;
+        const rhy = rmReg ? Math.min(rmH - 1, Math.floor((y / sh) * rmH)) * rmW : 0;
         for (let x = mx; x < sw - mx; x++) {
-          if (mask[ro + x] > 0) rawPts.push([x, y]);
+          if (mask[ro + x] > 0) {
+            if (rmReg) {
+              const rhx = Math.min(rmW - 1, Math.floor((x / sw) * rmW));
+              if (rmReg[rhy + rhx] < rmMin) continue;
+            }
+            rawPts.push([x, y]);
+          }
         }
       }
       if (rawPts.length < 60) {
@@ -1850,7 +1911,7 @@
         }
       }
 
-      if (maxDeg - minDeg <= 40) {
+      if (maxDeg - minDeg <= 92) {
         return [{ degCw: bestD1, score: bestS1 }];
       }
 
@@ -2356,11 +2417,12 @@
       return merged;
     }
 
-    segmentComponents(ink, w, h, trimBorders = false) {
+    segmentComponents(ink, w, h, trimBorders = false, segOpts = {}) {
       const n = w * h;
-      // Limpiar solo el aro exterior de 3px en modo hoja completa para despegar bordes sin borrar filas internas
+      const edgeSafe = Boolean(segOpts && segOpts.edgeSafe);
+      // Limpiar aro exterior (1px si edgeSafe con Etapa 2; 3px en modo clasico)
       if (trimBorders && w > 24 && h > 24) {
-        const rim = 3;
+        const rim = edgeSafe ? 1 : 3;
         for (let y = 0; y < rim; y++) {
           ink.fill(0, y * w, (y + 1) * w);
           ink.fill(0, (h - 1 - y) * w, (h - y) * w);
@@ -2378,8 +2440,8 @@
       const raw = [];
       const maxCompW = w * 0.96;
       const maxCompH = h * (trimBorders ? 0.85 : 0.92);
-      const borderX = trimBorders ? Math.max(5, Math.floor(w * 0.012)) : 0;
-      const borderY = trimBorders ? Math.max(5, Math.floor(h * 0.012)) : 0;
+      const borderX = trimBorders ? (edgeSafe ? 2 : Math.max(5, Math.floor(w * 0.012))) : 0;
+      const borderY = trimBorders ? (edgeSafe ? 2 : Math.max(5, Math.floor(h * 0.012))) : 0;
       const nextLabelRef = { val: 1 };
 
       for (let i = 0; i < n; i++) {
@@ -2424,15 +2486,21 @@
         const fill = area / (bw * bh);
         if (fill < 0.045 || fill > 0.93) continue;
 
-        // trimBorders inteligente: NUNCA borrar una fila/párrafo ancho de texto (01/07/20) solo porque una punta tocó el borde!
+        // trimBorders inteligente: en modo edgeSafe (Etapa 2 activa), nunca borrar letras tocando el borde (CERTIFICATE OF COMPLETION)!
         if (trimBorders) {
           const touchesEdge = minX <= borderX || minY <= borderY || maxX >= w - borderX || maxY >= h - borderY;
           if (touchesEdge) {
-            const isSmallEdgeJunk = bw < w * 0.16 && bh < h * 0.16;
-            const isSolidEdgeBlob = fill > 0.42;
             const spansOpposite = (minX <= borderX && maxX >= w - borderX) || (minY <= borderY && maxY >= h - borderY);
-            if (isSmallEdgeJunk || isSolidEdgeBlob || (spansOpposite && fill < 0.08)) {
-              continue;
+            if (edgeSafe) {
+              const asp = bw / Math.max(1, bh);
+              const isEdgeWall = fill > 0.64 || asp > 5.0 || asp < 0.15 || (spansOpposite && fill < 0.08);
+              if (isEdgeWall) continue;
+            } else {
+              const isSmallEdgeJunk = bw < w * 0.16 && bh < h * 0.16;
+              const isSolidEdgeBlob = fill > 0.42;
+              if (isSmallEdgeJunk || isSolidEdgeBlob || (spansOpposite && fill < 0.08)) {
+                continue;
+              }
             }
           }
         }
@@ -2953,9 +3021,12 @@
       const lines = [];
       for (const rl of rawLines) {
         const lh = Math.max(12, rl.medH);
+        // Escala consciente del ancho típico de letra: en tipografías altas y condensadas (ej. DEL EPISODIO) evita fusionar palabras!
+        const lineMedW = medianOf(rl.items.map((it) => it.w)) || lh * 0.68;
+        const effScale = Math.min(lh, Math.max(lh * 0.54, lineMedW * 1.45));
         const lineSmall = [];
         for (let i = 1; i < rl.items.length; i++) {
-          const ng = (rl.items[i].x - (rl.items[i - 1].x + rl.items[i - 1].w)) / lh;
+          const ng = (rl.items[i].x - (rl.items[i - 1].x + rl.items[i - 1].w)) / effScale;
           if (ng > 0 && ng <= 0.42) lineSmall.push(ng);
         }
         let ratio = pageWordRatio;
@@ -2963,7 +3034,7 @@
           const loc = Math.max(0.35, Math.min(0.68, medianOf(lineSmall) * 2.25));
           ratio = 0.55 * pageWordRatio + 0.45 * loc;
         }
-        const wordGap = lh * ratio;
+        const wordGap = effScale * ratio;
 
         const words = [[rl.items[0]]];
         for (let i = 1; i < rl.items.length; i++) {
@@ -2971,10 +3042,10 @@
           const cur = rl.items[i];
           const g = cur.x - (prev.x + prev.w);
           let isSpace = g >= wordGap;
-          if (det) {
+          if (det || prev.fromSplitter) {
             const aff = this.sampleDetectorAffinity(det, prev, cur);
-            if (aff >= 0.44 && g < lh * 0.88) isSpace = false;
-            else if (aff >= 0 && aff <= 0.14 && g >= lh * 0.28) isSpace = true;
+            if (aff >= 0.44 && g < effScale * 0.85) isSpace = false;
+            else if (aff >= 0 && aff <= 0.14 && g >= effScale * 0.28) isSpace = true;
           }
           if (isSpace) words.push([cur]);
           else words[words.length - 1].push(cur);
@@ -3058,13 +3129,14 @@
      * Barrera de anclaje visual: evita que el diccionario/bigrama pise una letra visualmente inequívoca
      * (p.ej. N con 94% nunca puede ser pisada por V con 3% para forzar "VICO").
      */
-    _visualAnchorPenalty(top1Cand, cand) {
+    _visualAnchorPenalty(top1Cand, cand, wordLen = 4) {
       if (!top1Cand || !cand || cand.char === top1Cand.char) return 0;
       const p0 = top1Cand.prob ?? 0;
       const s0 = top1Cand.sim ?? 0;
       const p = cand.prob ?? 0;
       if (p0 >= 0.90 && s0 >= 0.68 && p < 0.06) return -8.5;
       if (p0 >= 0.88 && s0 >= 0.70 && p < 0.04) return -6.5;
+      if (wordLen <= 2 && p0 >= 0.60 && s0 >= 0.60 && p < 0.025) return -4.5;
       return 0;
     }
 
@@ -3088,7 +3160,7 @@
           const prev = pos === 0 ? "^" : node.word[node.word.length - 1];
           for (let ci = 0; ci < cands.length; ci++) {
             const cand = cands[ci];
-            const anchorPen = this._visualAnchorPenalty(top0, cand);
+            const anchorPen = this._visualAnchorPenalty(top0, cand, L);
             const tScore = this.getBigramLogProb(prev, cand.char, langMode, L);
             const vTotal = node.visualScore + cand.logProb + anchorPen;
             const tTotal = node.transScore + tScore;
@@ -3157,6 +3229,8 @@
       const digitLists = [];
       const mixedLists = [];
       let allCanBeDigit = true;
+      let strongDigitCount = 0;
+      let hasDominantDigit = false;
 
       for (let pos = 0; pos < L; pos++) {
         const rawTopK = isRich ? letterInputs[pos].topK : letterInputs[pos];
@@ -3171,9 +3245,16 @@
         const aTake = aUse.length > maxCols && (aUse[0]?.prob ?? 1) < 0.78 ? Math.min(5, aUse.length) : Math.min(maxCols, aUse.length);
         alphaLists.push(aUse.slice(0, Math.max(1, aTake)));
 
+        const top0 = rawTopK[0];
+        if (top0 && isDigitChar(top0.char)) {
+          if (top0.prob >= 0.65 && top0.sim >= 0.50) strongDigitCount++;
+          if (top0.prob >= 0.80 && top0.sim >= 0.65) hasDominantDigit = true;
+        }
+
         const dTake = rawDigit.slice(0, 2);
-        digitLists.push(dTake);
         if (dTake.length === 0 || dTake[0].sim < 0.36) allCanBeDigit = false;
+        // Para el canal numérico, si 1 dígito quedó ruidoso permitir igual sus 2 dígitos más cercanos
+        digitLists.push(dTake.length ? dTake : rawTopK.slice(0, 2));
 
         mixedLists.push(rawTopK.slice(0, Math.min(maxCols, rawTopK.length)));
       }
@@ -3184,30 +3265,36 @@
       let mergedBeam = alphaBeam;
 
       if (!alphaOnly) {
-        // 2. Camino numérico puro (ej. "1200", "305", "555", "33", "72") cuando todas las posiciones admiten dígitos reales
+        const alphaUnconfirmed = !alphaBeam[0]?.isConfirmed;
+        const majorityDigits = strongDigitCount >= Math.max(2, Math.ceil(L * 0.50));
+
+        // 2. Camino numérico puro (ej. "1200", "6061", "9873", tarjetas SUBE aunque 1 dígito sea ruidoso!)
         let numBeam = [];
-        if (allCanBeDigit) {
-          numBeam = this._runSingleBeam(digitLists, { ...opts, beamWidth: Math.min(32, opts.beamWidth ?? 85) });
+        if (allCanBeDigit || majorityDigits) {
+          numBeam = this._runSingleBeam(digitLists, { ...opts, beamWidth: Math.min(36, opts.beamWidth ?? 85) });
         }
 
-        // 3. Camino alfanumérico corto (L <= 4: "2A", "2B", "H2O", "CO2", "1ET", dígitos sueltos)
+        // 3. Camino alfanumérico / visual libre: corre siempre si L<=4, hay un dígito >=80% o alpha no está en diccionario!
         let shortMixBeam = [];
-        if (L <= 4) {
-          shortMixBeam = this._runSingleBeam(mixedLists, { ...opts, beamWidth: Math.min(48, opts.beamWidth ?? 85) });
+        if (L <= 4 || hasDominantDigit || (alphaUnconfirmed && strongDigitCount >= 1)) {
+          shortMixBeam = this._runSingleBeam(mixedLists, { ...opts, beamWidth: Math.min(56, opts.beamWidth ?? 85) });
         }
 
         const bestAlpha = alphaBeam[0]?.score ?? -1e9;
         const bestNum = numBeam[0]?.score ?? -1e9;
         const bestMix = shortMixBeam[0]?.score ?? -1e9;
 
-        // Elegir qué espacio de columnas representa mejor al ganador para el árbol SVG
+        // Si alpha NO existe en diccionario, no se permite pisar dígitos >=80% con letras 0% (ej. SUBE 8->O, 9->S!)
+        const numMargin = alphaUnconfirmed ? -0.10 : 0.15;
+        const mixMargin = alphaUnconfirmed ? -0.10 : (L <= 4 ? 0.20 : 0.35);
+
         if (L === 1 && bestMix > bestAlpha) {
           winningLists = mixedLists;
           mergedBeam = shortMixBeam;
-        } else if (bestNum > bestAlpha + 0.15 && bestNum >= bestMix) {
+        } else if (numBeam.length > 0 && bestNum > bestAlpha + numMargin && bestNum >= bestMix) {
           winningLists = digitLists;
           mergedBeam = numBeam;
-        } else if (L <= 4 && bestMix > bestAlpha + 0.20) {
+        } else if (shortMixBeam.length > 0 && bestMix > bestAlpha + mixMargin) {
           winningLists = mixedLists;
           mergedBeam = shortMixBeam;
         } else {
@@ -3253,7 +3340,20 @@
           winningPath = [];
           for (let pos = 0; pos < columns.length; pos++) {
             const ch = winner.word[pos];
-            const found = columns[pos].nodes.findIndex((nd) => nd.char === ch);
+            let found = columns[pos].nodes.findIndex((nd) => nd.char === ch);
+            if (found < 0 && ch) {
+              // Asegurar que la letra ganadora siempre exista como nodo visible en el árbol SVG
+              const srcList = isRich ? letterInputs[pos].topK : letterInputs[pos];
+              const match = srcList?.find((c) => c.char === ch);
+              found = columns[pos].nodes.length;
+              columns[pos].nodes.push({
+                idx: found,
+                char: ch,
+                prob: match?.prob ?? 0.01,
+                sim: match?.sim ?? 0.3,
+                logProb: match?.logProb ?? -4.6,
+              });
+            }
             winningPath.push(found >= 0 ? found : 0);
           }
         }
@@ -4334,13 +4434,58 @@
       const pilotPol = polarityOpt === "auto" ? (medGrayInner < 95 ? "light" : "dark") : polarityOpt;
       const fillCss = estimateCanvasFillCss(workCv, pilotPol);
 
-      // 1. Auto-orientación 360° + Deskew amplio (±45°)
+      // 1. Auto-orientación 360° (Etapa 1: orient.onnx + Radon fino ±36°) o fallback clásico
       let autoRotCw = 0;
       let deskewDeg = 0;
+      let stage1Trace = null;
 
       if (autoOrient && !opts.roi) {
-        if (onProgress) onProgress("Analizando orientación e inclinación…");
-        const peaks = this.estimateRadonPeaks(workCv, pilotPol, -90, 90, medGrayInner);
+        let usedOrientNet = false;
+        if (this.orientStage && this.orientStage.ready) {
+          if (onProgress) onProgress("Etapa 1: detectando orientación (orient.onnx)…");
+          const ori = await this.orientStage.predict(workCv);
+          if (ori && ori.confidence >= 0.60) {
+            usedOrientNet = true;
+            autoRotCw = ori.autoRotCw;
+            if (autoRotCw !== 0) workCv = rotateCanvas90(workCv, autoRotCw);
+            // Deskew fino sub-grado con Radon sobre cuadrante ya corregido (no depende de bordes/cuñas)
+            const finePeaks = this.estimateRadonPeaks(workCv, pilotPol, -29, 29, medGrayInner);
+            let remCw = 0;
+            if (finePeaks && finePeaks.length > 0 && finePeaks[0].score >= 0.08) {
+              const p0 = finePeaks[0];
+              // En grillas/hojas de practica (ej. hoja 21) evitar angulos diagonales (>20 deg) si el pico cerca de 0 es decente
+              const nearZero = Math.abs(p0.degCw) <= 20;
+              if (nearZero || p0.score >= 0.24) {
+                remCw = p0.degCw;
+              } else {
+                const zPeaks = this.estimateRadonPeaks(workCv, pilotPol, -12, 12, medGrayInner);
+                if (zPeaks && zPeaks.length > 0 && zPeaks[0].score >= p0.score * 0.55) {
+                  remCw = zPeaks[0].degCw;
+                } else {
+                  remCw = p0.degCw;
+                }
+              }
+            } else if (Math.abs(ori.remCw) >= 1.5 && Math.abs(ori.remCw) <= 29) {
+              remCw = ori.remCw;
+            }
+            if (Math.abs(remCw) < 0.7) remCw = 0;
+            deskewDeg = Number((-remCw).toFixed(1));
+            if (Math.abs(remCw) >= 0.7) workCv = rotateCanvasCw(workCv, remCw, maxDim, fillCss);
+            stage1Trace = {
+              usedNeural: true,
+              autoRotCw,
+              rotDegCw: autoRotCw * 90,
+              deskewDeg,
+              confidence: ori.confidence,
+              probs: ori.probs,
+              rawTiltDeg: Number((-ori.remCw).toFixed(1)),
+              elapsedMs: ori.elapsedMs,
+            };
+          }
+        }
+        if (!usedOrientNet) {
+          if (onProgress) onProgress("Analizando orientación e inclinación…");
+          const peaks = this.estimateRadonPeaks(workCv, pilotPol, -90, 90, medGrayInner);
         const p1 = peaks[0];
         const p2 = peaks[1] || { degCw: p1.degCw + 90, score: 0 };
         const maxPk = Math.max(1e-6, p1.score, p2.score);
@@ -4451,6 +4596,16 @@
 
         if (autoRotCw !== 0) workCv = rotateCanvas90(workCv, autoRotCw);
         if (Math.abs(remCw) >= 0.7) workCv = rotateCanvasCw(workCv, remCw, maxDim, fillCss);
+        stage1Trace = {
+          usedNeural: false,
+          autoRotCw,
+          rotDegCw: autoRotCw * 90,
+          deskewDeg,
+          confidence: 0,
+          probs: [0, 0, 0, 0],
+          elapsedMs: 0,
+        };
+        }
       } else {
         const peaks = this.estimateRadonPeaks(workCv, pilotPol, -12, 12, medGrayInner);
         const remCw = peaks[0]?.degCw ?? 0;
@@ -4464,12 +4619,111 @@
       const workH = workCv.height;
       const workRgba = workCv.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, workW, workH).data;
 
-      if (onProgress) onProgress(this.detectorSession ? "Detectando letras y espacios (Modelo 1)…" : "Binarizando y segmentando letras…");
+      // 1.5. Etapa 2: Selector dedicado de regiones de texto (region_selector.onnx)
+      let stage2Res = null;
+      let stage2Trace = null;
+      let stage3Trace = null;
+      let stage4Ms = 0;
+      let stage2DominantPol = polarityOpt === "auto" ? pilotPol : polarityOpt;
+      if (this.regionStage && this.regionStage.ready) {
+        if (onProgress) onProgress("Etapa 2: seleccionando regiones de texto…");
+        stage2Res = await this.regionStage.detectRegions(workCv, {
+          polarity: polarityOpt,
+          isUserRoi: Boolean(opts.roi),
+          maxSide: 704,
+          thrReg: 0.25,
+          thrKer: 0.30,
+        });
+        if (stage2Res) {
+          stage2Trace = {
+            regionCount: stage2Res.regionCount,
+            discardedPct: stage2Res.discardedPct,
+            lightCount: stage2Res.lightCount,
+            darkCount: stage2Res.darkCount,
+            overlayDataUrl: stage2Res.overlayDataUrl,
+            elapsedMs: stage2Res.elapsedMs,
+          };
+          if (polarityOpt === "auto" && stage2Res.regionCount > 0) {
+            const lightArea = stage2Res.regions.filter((r) => r.polarity === "light").reduce((s, r) => s + r.areaHm, 0);
+            const darkArea = stage2Res.regions.filter((r) => r.polarity === "dark").reduce((s, r) => s + r.areaHm, 0);
+            stage2DominantPol = lightArea > darkArea * 1.15 ? "light" : "dark";
+          }
+        }
+      }
 
-      // 2. Modelo 1 (detector multi-escala RGB) + máscara limpia (sin renglones)
-      const det = this.detectorSession ? await this.runDetector(workCv, 832) : null;
-      const detBoxes = det ? this.extractDetectorBoxes(det, workW, workH) : [];
       const gSize = this.glyphSize || 64;
+      let det = null;
+      let chosen = null;
+      let usedStage3 = false;
+      let stage3BinaryUrl = "";
+
+      // Camino rapido v2: Etapa 2 -> Etapa 3 (letter_splitter.onnx empaquetado) -> Etapa 4 (handware.onnx 96×96)
+      if (this.splitterStage && this.splitterStage.ready && stage2Res) {
+        usedStage3 = true;
+        if (stage2Res.regionCount === 0 && !opts.roi) {
+          chosen = {
+            pol: stage2DominantPol,
+            seg: { ink: new Uint8Array(0), labels: new Int32Array(0), boxes: [], medianH: 28 },
+            glyphs: [],
+            bmap: [],
+            preds: [],
+            validCount: 0,
+          };
+        } else {
+          if (onProgress) onProgress("Etapa 3: dividiendo letras y espacios…");
+          // Rescate de titulos gigantes partidos por renglones (ej. HISTORIA en 09):
+          // si la pagina tiene <= 40 cajas totales y existe una region Etapa 2 gigante (>2.8x mediana),
+          // incluir las cajas CC/detector de respaldo para no perder letras finas altas.
+          const splRes = await this.splitterStage.splitRegions(workCv, stage2Res.regions, this, {
+            thresholdC,
+            removeLines,
+            glyphSize: gSize,
+            thrCtr: 0.34,
+            regionStage: this.regionStage,
+            stage2Res,
+          });
+          if (splRes && splRes.glyphs.length > 0) {
+            stage3BinaryUrl = splRes.binaryDataUrl || "";
+            stage3Trace = {
+              sheetCount: splRes.sheetCount,
+              stripCount: splRes.stripCount,
+              splitCount: splRes.splitCount || 0,
+              charCount: splRes.glyphs.length,
+              previewDataUrl: splRes.previewDataUrl,
+              elapsedMs: splRes.elapsedMs,
+            };
+            if (onProgress) onProgress(`Etapa 4: clasificando ${splRes.glyphs.length} letras a ${gSize}×${gSize}…`);
+            const t4 = performance.now();
+            const splPreds = await this.classifyBatch(splRes.glyphs, Math.max(topK, 5), 64, onProgress);
+            stage4Ms = Math.round(performance.now() - t4);
+            const sMedH = medianOf(splRes.boxes.map((b) => b.h)) || 28;
+            chosen = {
+              pol: stage2DominantPol,
+              seg: { ink: splRes.fullInk || new Uint8Array(0), labels: splRes.fullLabels || null, boxes: splRes.boxes, medianH: sMedH },
+              glyphs: splRes.glyphs,
+              bmap: splRes.boxes.map((_, idx) => ({ boxIdx: idx, gIdx: idx })),
+              preds: splPreds,
+              validCount: splPreds.filter((p) => !p.isNoise).length,
+            };
+          } else {
+            usedStage3 = false;
+          }
+        }
+      }
+
+      // Fallback v1 (solo si Etapa 3 no esta cargada o no devolvio glifos)
+      let detBoxes = [];
+      if (!chosen) {
+        if (onProgress) onProgress(this.detectorSession ? "Detectando letras y espacios…" : "Binarizando y segmentando letras…");
+        det = this.detectorSession ? await this.runDetector(workCv, 832) : null;
+        const detBoxesRaw = det ? this.extractDetectorBoxes(det, workW, workH) : [];
+        detBoxes =
+          stage2Res && stage2Res.regionCount > 0
+            ? detBoxesRaw.filter((b) => this.regionStage.containsBox(stage2Res, b, 0.28).ok)
+            : stage2Res
+            ? []
+            : detBoxesRaw;
+      }
 
       const evalPolarity = async (pol, skipClassify = false) => {
         const gr = this.rgbaToGray(workRgba, workW * workH, pol);
@@ -4496,12 +4750,26 @@
         return { pol, seg: sObj, glyphs, bmap, preds, validCount };
       };
 
-      const useNeuralFusion = Boolean(det && detBoxes.length >= 2);
-      let chosen = null;
-      if (useNeuralFusion) {
-        const firstPol = polarityOpt === "auto" ? pilotPol : polarityOpt;
+      const useNeuralFusion = Boolean(!chosen && det && detBoxes.length >= 2);
+      if (chosen) {
+        // Ya resuelto por Etapa 2 -> Etapa 3 -> Etapa 4
+      } else if (stage2Res && stage2Res.regionCount === 0 && !opts.roi) {
+        chosen = {
+          pol: stage2DominantPol,
+          seg: { ink: new Uint8Array(workW * workH), labels: new Int32Array(workW * workH), boxes: [], medianH: 28 },
+          glyphs: [],
+          bmap: [],
+          preds: [],
+          validCount: 0,
+        };
+      } else if (useNeuralFusion) {
+        const firstPol = polarityOpt === "auto" ? stage2DominantPol : polarityOpt;
         chosen = await evalPolarity(firstPol, true);
         const segC = chosen.seg;
+        // Gatear cajas clásicas a regiones aprobadas por Etapa 2 (elimina sopas de letras, cuerpos minúscula, dedos, mesas y dibujos!)
+        if (stage2Res && stage2Res.regionCount > 0) {
+          segC.boxes = segC.boxes.filter((cb) => this.regionStage.containsBox(stage2Res, cb, 0.28).ok);
+        }
 
         // Fusión complementaria Modelo 1 + Alta Resolución (cero pérdida en hojas densas, rescate total en multi-escala y polaridad mixta):
         //   Paso 1: Filtrar `segC.boxes` (recortes 2800px pixel-exactos sin renglones) usando el mapa `region` del Modelo 1.
@@ -4688,7 +4956,7 @@
       const baseGlyphs = chosen.glyphs;
       const baseMap = chosen.bmap;
       const basePreds = chosen.preds;
-      const binaryDataUrl = seg ? inkMaskToPreviewDataUrl(seg.ink, workW, workH, 900) : "";
+      const binaryDataUrl = stage3BinaryUrl || (seg && seg.ink.length > 0 ? inkMaskToPreviewDataUrl(seg.ink, workW, workH, 900) : "");
 
       if (!seg || seg.boxes.length === 0) {
         return {
@@ -4723,6 +4991,7 @@
       boxMeta.sort((a, b) => a.box.x - b.box.x);
       const pairCands = [];
       const pairArrs = [];
+      const maxPairs = usedStage3 ? 24 : 36;
       for (let i = 0; i < boxMeta.length; i++) {
         const a = boxMeta[i];
         const aWeak = a.pred.isNoise || a.pred.bestCharSim < 0.62;
@@ -4750,9 +5019,9 @@
           const nh = ny1 - ny0;
           if (nw > nh * 1.38 || nh > maxH * 1.30) continue;
           const ids = a.box.compIds && b.box.compIds ? new Set([...a.box.compIds, ...b.box.compIds]) : null;
-          const mergedBox = { x: nx0, y: ny0, w: nw, h: nh, area: (a.box.area || 0) + (b.box.area || 0), compIds: ids, usedLocalRgb: Boolean(a.box.usedLocalRgb || b.box.usedLocalRgb) };
+          const mergedBox = { x: nx0, y: ny0, w: nw, h: nh, area: (a.box.area || 0) + (b.box.area || 0), compIds: ids, usedLocalRgb: Boolean(a.box.usedLocalRgb || b.box.usedLocalRgb), regionId: a.box.regionId, polarity: a.box.polarity };
           let arr = null;
-          if (mergedBox.usedLocalRgb) {
+          if (mergedBox.usedLocalRgb || usedStage3) {
             const exM = this.extractLocalBoxGlyph(workRgba, workW, workH, mergedBox, seg.ink, gSize, 14);
             arr = exM ? exM.arr : null;
           } else {
@@ -4762,9 +5031,9 @@
             pairCands.push({ i, j, mergedBox, arr, strict: !aWeak && !bWeak });
             pairArrs.push(arr);
           }
-          if (pairArrs.length >= 36) break;
+          if (pairArrs.length >= maxPairs) break;
         }
-        if (pairArrs.length >= 36) break;
+        if (pairArrs.length >= maxPairs) break;
       }
 
       const mergedOut = new Set();
@@ -4888,6 +5157,7 @@
 
       const tightOrder = [];
       const pageHRef = seg.medianH || 28;
+      // Re-habilitar corte estrecho guiado por similitud ONNX (1 solo lote <=36 recortes!) como refuerzo post-Etapa 3
       for (let idx = 0; idx < finalMeta.length; idx++) {
         const entry = finalMeta[idx];
         const box = entry.box;
@@ -5022,7 +5292,8 @@
         };
       }
 
-      // 3. Agrupar cajas limpias en renglones curvos y palabras (con afinidad del Modelo 1!)
+      // 3. Agrupar cajas limpias en renglones curvos y palabras (con afinidad de Etapa 3!)
+      const t5Start = performance.now();
       const groupedLines = this.groupIntoLinesAndWords(cleanBoxes, seg.medianH, det);
 
       // 4. Clasificar en lote solo los cortes reales (con valle profundo)
@@ -5039,6 +5310,7 @@
             const bPred = basePredByKey.get(bKey);
             const skipSplit =
               box._tightSplit ||
+              (usedStage3 && box.stage3Processed && (box.w <= lineMedH * 1.18 || (bPred && !bPred.isNoise && bPred.bestCharSim >= 0.72))) ||
               (bPred && !bPred.isNoise && bPred.bestCharSim >= 0.78 && box.w <= lineMedH * 1.48) ||
               (box.fromDetector && bPred && !bPred.isNoise && bPred.bestCharSim >= 0.68 && box.w <= lineMedH * 1.55);
             const boxOpts = skipSplit ? [[box]] : this.findSplitVariants(seg.ink, seg.labels, workW, box, lineMedH);
@@ -5546,6 +5818,24 @@
         glyphSize: gSize,
         autoRotCw,
         deskewDeg,
+        pipelineTrace: {
+          version: usedStage3 ? "v2" : "v2-fallback",
+          stage1: stage1Trace,
+          stage2: stage2Trace,
+          stage3: stage3Trace,
+          stage4: {
+            glyphSize: gSize,
+            glyphCount: baseGlyphs.length,
+            elapsedMs: stage4Ms,
+          },
+          stage5: {
+            wordCount: words.length,
+            confirmedCount: words.filter((w) => w.isConfirmed).length,
+            rejectedCount: rejectedBoxes.length,
+            detectedLang: effectiveLang,
+            elapsedMs: Math.round(performance.now() - t5Start),
+          },
+        },
         binaryDataUrl,
         workCanvas: workCv,
         workW,

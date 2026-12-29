@@ -546,4 +546,41 @@ button:focus-visible, select:focus-visible, input:focus-visible, label:focus-vis
   border: 1px solid var(--line);
 }
 
+/* v2 5-stage inspector */
+.stage-body { display: flex; flex-direction: column; gap: 8px; }
+.stage-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.orient-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.orient-bar-row {
+  display: grid;
+  grid-template-columns: 36px 1fr 38px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.orient-bar-row.is-best {
+  border-color: var(--accent);
+  background: #eff4ff;
+  font-weight: 700;
+  color: var(--ink);
+}
+.orient-bar-track { display: block; height: 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.orient-bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--muted); }
+.orient-bar-row.is-best .orient-bar-fill { background: var(--accent); }
+
 .hidden { display: none !important; }

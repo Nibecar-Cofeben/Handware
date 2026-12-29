@@ -168,10 +168,37 @@
         </div>
       </div>
 
-      <!-- TAB 2: PROCEDIMIENTO INTERNO COMPLETO -->
+      <!-- TAB 2: PROCEDIMIENTO INTERNO COMPLETO (5 ETAPAS v2) -->
       <div id="tabProcess" class="process-panel hidden">
         <!-- Resumen de etapas del pipeline -->
         <div id="pipelineStats" class="pipeline-strip"></div>
+
+        <!-- Etapa 1: Orientación y ángulo (orient.onnx) -->
+        <div class="proc-section">
+          <div class="proc-head">
+            <h3>1. Orientación y ángulo <span class="mono-val">(orient.onnx)</span></h3>
+            <span id="procStage1Badge" class="badge">—</span>
+          </div>
+          <div id="procStage1" class="stage-body"></div>
+        </div>
+
+        <!-- Etapa 2: Selector de regiones de texto (region_selector.onnx) -->
+        <div class="proc-section">
+          <div class="proc-head">
+            <h3>2. Selector de regiones de texto <span class="mono-val">(region_selector.onnx)</span></h3>
+            <span id="procStage2Meta" class="proc-hint">—</span>
+          </div>
+          <img id="procStage2Img" class="binary-preview hidden" alt="Regiones de texto aprobadas" />
+        </div>
+
+        <!-- Etapa 3: Divisor de letras y espacios (letter_splitter.onnx) -->
+        <div class="proc-section">
+          <div class="proc-head">
+            <h3>3. Divisor de letras y espacios <span class="mono-val">(letter_splitter.onnx)</span></h3>
+            <span id="procStage3Meta" class="proc-hint">—</span>
+          </div>
+          <img id="procStage3Img" class="binary-preview hidden" alt="División de letras y afinidad" />
+        </div>
 
         <!-- Selector rápido de palabra a inspeccionar -->
         <div class="proc-section">
@@ -182,27 +209,27 @@
           <div id="procWordPicker" class="tokens-strip"></div>
         </div>
 
-        <!-- Etapa 1: Recortes + Top-K embeddings -->
+        <!-- Etapa 4: Recortes + Top-K embeddings (handware.onnx) -->
         <div class="proc-section">
           <div class="proc-head">
-            <h3 id="procGlyphTitle">1. Recortes 96×96 y distancias vectoriales (ONNX)</h3>
+            <h3 id="procGlyphTitle">4. Recortes 96×96 y distancias vectoriales <span class="mono-val">(handware.onnx)</span></h3>
             <span class="proc-hint">Similitud coseno contra sub-prototipos</span>
           </div>
           <div id="procGlyphs" class="glyphs-grid"></div>
         </div>
 
-        <!-- Etapa 2: Hipótesis de segmentación (solo si hubo cortes) -->
+        <!-- Hipótesis de segmentación (solo si hubo cortes) -->
         <div id="procHypSection" class="proc-section hidden">
           <div class="proc-head">
-            <h3>2. Hipótesis de segmentación (letras pegadas)</h3>
+            <h3>Hipótesis de segmentación (letras pegadas)</h3>
           </div>
           <div id="procHyps" class="hyps-list"></div>
         </div>
 
-        <!-- Etapa 3: Árbol visual de combinaciones y pesos de bigramas (SVG) -->
+        <!-- Etapa 5: Árbol de combinaciones + Diccionario + Máscara binarizada -->
         <div class="proc-section">
           <div class="proc-head">
-            <h3>3. Árbol de combinaciones y pesos de vínculos (bigramas)</h3>
+            <h3>5. Ensamblado lingüístico — Árbol de vínculos (bigramas)</h3>
             <span class="proc-hint">Camino ganador resaltado en azul · grosor = peso del bigrama</span>
           </div>
           <div class="tree-scroll">
@@ -210,10 +237,9 @@
           </div>
         </div>
 
-        <!-- Etapa 4: Tabla completa del Beam Search + Diccionario -->
         <div class="proc-section">
           <div class="proc-head">
-            <h3>4. Ranking Beam Search + Filtro de diccionario O(1)</h3>
+            <h3>Ranking Beam Search + Filtro de diccionario O(1)</h3>
             <span class="proc-hint">Score = Visual + peso·Bigramas + Frecuencia</span>
           </div>
           <div class="table-wrap">
@@ -234,10 +260,9 @@
           </div>
         </div>
 
-        <!-- Etapa 5: Vista previa de la máscara binarizada -->
         <div class="proc-section">
           <div class="proc-head">
-            <h3>5. Máscara binarizada (tinta extraída antes de segmentar)</h3>
+            <h3>Máscara binarizada (tinta limpia por región)</h3>
           </div>
           <img id="procBinaryImg" class="binary-preview" alt="Máscara binarizada" />
         </div>
@@ -246,6 +271,9 @@
   </main>
 
   <script src="vendor/ort/ort.min.js"></script>
+  <script src="pipeline/orient.js"></script>
+  <script src="pipeline/regions.js"></script>
+  <script src="pipeline/splitter.js"></script>
   <script src="engine.js"></script>
   <script src="app.js"></script>
 </body>

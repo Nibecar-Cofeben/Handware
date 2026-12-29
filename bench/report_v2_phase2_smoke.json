@@ -1,0 +1,548 @@
+{
+  "meta": {
+    "timestamp": "2026-12-29T04:42:28.533Z",
+    "appUrl": "http://127.0.0.1:63990/",
+    "uiOpts": {
+      "thresholdC": 9,
+      "removeLines": true,
+      "polarity": "auto",
+      "topK": 4,
+      "beamWidth": 70,
+      "bigramWeight": 0.35,
+      "langMode": "auto",
+      "maxDim": 2200,
+      "autoOrient": true
+    },
+    "engineInfo": {
+      "classes": 38,
+      "esDict": 650401,
+      "enDict": 45816,
+      "minCharSim": 0.42,
+      "softmaxScale": 10.6
+    },
+    "consoleErrors": 0,
+    "suiteElapsedMs": 228923
+  },
+  "summary": {
+    "primary_handwritten_plus_real": {
+      "count": 5,
+      "orient_acc": 1.0,
+      "orient_ok_str": "5/5",
+      "mean_cer": 0.2969,
+      "mean_cer_nospace": 0.2946,
+      "mean_raw_top1_cer_nospace": 0.3116,
+      "mean_wer": 0.5738,
+      "mean_kw_exact": 0.5667,
+      "mean_kw_ed1": 0.6488,
+      "mean_kw_glued": 0.6576,
+      "mean_sim": 0.8621,
+      "mean_elapsed_ms": 33694.8,
+      "total_elapsed_ms": 168474
+    },
+    "all": {
+      "count": 8,
+      "orient_acc": 1.0,
+      "orient_ok_str": "8/8",
+      "mean_cer": 1.5059,
+      "mean_cer_nospace": 1.3048,
+      "mean_raw_top1_cer_nospace": 1.3286,
+      "mean_wer": 2.8461,
+      "mean_kw_exact": 0.3542,
+      "mean_kw_ed1": 0.4055,
+      "mean_kw_glued": 0.411,
+      "mean_sim": 0.8228,
+      "mean_elapsed_ms": 26837.6,
+      "total_elapsed_ms": 214701
+    },
+    "by_category": {
+      "handwritten_page": {
+        "count": 3,
+        "orient_acc": 1.0,
+        "orient_ok_str": "3/3",
+        "mean_cer": 0.4948,
+        "mean_cer_nospace": 0.4909,
+        "mean_raw_top1_cer_nospace": 0.5114,
+        "mean_wer": 0.9564,
+        "mean_kw_exact": 0.2778,
+        "mean_kw_ed1": 0.4147,
+        "mean_kw_glued": 0.4293,
+        "mean_sim": 0.8108,
+        "mean_elapsed_ms": 52148.3,
+        "total_elapsed_ms": 156445
+      },
+      "real_photo": {
+        "count": 2,
+        "orient_acc": 1.0,
+        "orient_ok_str": "2/2",
+        "mean_cer": 0.0,
+        "mean_cer_nospace": 0.0,
+        "mean_raw_top1_cer_nospace": 0.0119,
+        "mean_wer": 0.0,
+        "mean_kw_exact": 1.0,
+        "mean_kw_ed1": 1.0,
+        "mean_kw_glued": 1.0,
+        "mean_sim": 0.939,
+        "mean_elapsed_ms": 6014.5,
+        "total_elapsed_ms": 12029
+      },
+      "cover_or_printed": {
+        "count": 3,
+        "orient_acc": 1.0,
+        "orient_ok_str": "3/3",
+        "mean_cer": 3.5208,
+        "mean_cer_nospace": 2.9885,
+        "mean_raw_top1_cer_nospace": 3.0238,
+        "mean_wer": 6.6333,
+        "mean_kw_exact": 0.0,
+        "mean_kw_ed1": 0.0,
+        "mean_kw_glued": 0.0,
+        "mean_sim": 0.7574,
+        "mean_elapsed_ms": 15409.0,
+        "total_elapsed_ms": 46227
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "10",
+      "category": "cover_or_printed",
+      "file": "datos/png/10_20261226_212300.png",
+      "challenges": [
+        "printed_lowercase_exam",
+        "word_search_grid",
+        "green_highlighter",
+        "wooden_desk_top",
+        "fingers_bottom"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 0,
+        "true_rot_deg": 0,
+        "deskew_deg": -3.5,
+        "polarity": "dark",
+        "cer": 5.5625,
+        "cer_nospace": 4.5333,
+        "raw_top1_cer": 5.5625,
+        "raw_top1_cer_nospace": 4.5333,
+        "wer": 11.5,
+        "kw_recall_exact": 0.0,
+        "kw_recall_ed1": 0.0,
+        "kw_recall_glued": 0.0,
+        "line_count": 9,
+        "expected_line_count": 1,
+        "word_count": 23,
+        "expected_word_count": 2,
+        "glyph_count": 79,
+        "expected_glyph_count": 15,
+        "rejected_count": 5,
+        "confirmed_ratio": 0.7391,
+        "mean_sim": 0.7828,
+        "elapsed_ms": 20034
+      },
+      "diagnoses": [
+        "OVER_SEG_NOISE(glyphs=79/15)",
+        "BAD_WORD_SPACING"
+      ],
+      "sample_pred_lines": [
+        "O TO",
+        "LJUCJ",
+        "AUN BURDEN LAQUES RODE",
+        "SI AMAN COEXITCCLMMO"
+      ],
+      "sample_missed_kw": [
+        "NICOLAS",
+        "CARDEMIL"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "12",
+      "category": "cover_or_printed",
+      "file": "datos/png/12_20261226_212304.png",
+      "challenges": [
+        "printed_lowercase_exam",
+        "teacher_green_annotations",
+        "wooden_desk_bottom",
+        "fingers_bottom"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 0,
+        "true_rot_deg": 0,
+        "deskew_deg": -2,
+        "polarity": "dark",
+        "cer": 0.7778,
+        "cer_nospace": 0.8696,
+        "raw_top1_cer": 0.8148,
+        "raw_top1_cer_nospace": 0.913,
+        "wer": 1.4,
+        "kw_recall_exact": 0.0,
+        "kw_recall_ed1": 0.0,
+        "kw_recall_glued": 0.0,
+        "line_count": 3,
+        "expected_line_count": 1,
+        "word_count": 7,
+        "expected_word_count": 5,
+        "glyph_count": 11,
+        "expected_glyph_count": 23,
+        "rejected_count": 15,
+        "confirmed_ratio": 0.4286,
+        "mean_sim": 0.6729,
+        "elapsed_ms": 10234
+      },
+      "diagnoses": [
+        "HIGH_REJECT(15/26)"
+      ],
+      "sample_pred_lines": [
+        "KUF6 U",
+        "EN N N",
+        "A 1"
+      ],
+      "sample_missed_kw": [
+        "EXAMEN",
+        "HISTORIA",
+        "UNIDAD"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "13",
+      "category": "handwritten_page",
+      "file": "datos/png/13_20261226_212306.png",
+      "challenges": [
+        "ruled_lines",
+        "green_highlighter",
+        "fingers_bottom",
+        "wooden_desk_bottom",
+        "zero_word_spacing",
+        "touching_letters",
+        "teacher_cursive_note"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 0,
+        "true_rot_deg": 0,
+        "deskew_deg": -2.5,
+        "polarity": "dark",
+        "cer": 0.2542,
+        "cer_nospace": 0.2287,
+        "raw_top1_cer": 0.2764,
+        "raw_top1_cer_nospace": 0.2535,
+        "wer": 0.9339,
+        "kw_recall_exact": 0.5,
+        "kw_recall_ed1": 0.6053,
+        "kw_recall_glued": 0.6184,
+        "line_count": 32,
+        "expected_line_count": 25,
+        "word_count": 155,
+        "expected_word_count": 121,
+        "glyph_count": 609,
+        "expected_glyph_count": 647,
+        "rejected_count": 12,
+        "confirmed_ratio": 0.7355,
+        "mean_sim": 0.8543,
+        "elapsed_ms": 64631
+      },
+      "diagnoses": [
+        "CLASSIFIER_OR_SPLIT_ERR"
+      ],
+      "sample_pred_lines": [
+        "A ANTES EMPEZARON A NE CESAS",
+        "LOSO DE",
+        "AUN CIO",
+        "PNA RIO SI ADMINISTRADOR E EE"
+      ],
+      "sample_missed_kw": [
+        "GOBERNANTES",
+        "NECESITAR",
+        "FUNCIONARIOS",
+        "ADMINISTRADORES",
+        "TERRITORIALES",
+        "DISTANCIA",
+        "DELEGABA",
+        "MUCHAS",
+        "ESPECIALIZACION",
+        "HABER"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "16",
+      "category": "handwritten_page",
+      "file": "datos/png/16_20261226_212329.png",
+      "challenges": [
+        "sideways_270_cw",
+        "severe_skew_18deg",
+        "curled_page",
+        "spiral_binding_right",
+        "neighbor_page_visible",
+        "green_highlighter",
+        "ruled_lines",
+        "left_edge_clipped"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 270,
+        "true_rot_deg": 270,
+        "deskew_deg": 15,
+        "polarity": "dark",
+        "cer": 0.5316,
+        "cer_nospace": 0.5243,
+        "raw_top1_cer": 0.5516,
+        "raw_top1_cer_nospace": 0.5522,
+        "wer": 0.9649,
+        "kw_recall_exact": 0.25,
+        "kw_recall_ed1": 0.4167,
+        "kw_recall_glued": 0.4333,
+        "line_count": 34,
+        "expected_line_count": 24,
+        "word_count": 112,
+        "expected_word_count": 114,
+        "glyph_count": 389,
+        "expected_glyph_count": 536,
+        "rejected_count": 9,
+        "confirmed_ratio": 0.6786,
+        "mean_sim": 0.7867,
+        "elapsed_ms": 50800
+      },
+      "diagnoses": [
+        "SEVERE_SKEW(18°)"
+      ],
+      "sample_pred_lines": [
+        "IFD ESA",
+        "PIEL NLAYUL",
+        "SE",
+        "LI"
+      ],
+      "sample_missed_kw": [
+        "SACERDOTE",
+        "LAS",
+        "SOCIEDADES",
+        "FIGURA",
+        "IMPORTANTE",
+        "CON",
+        "DIOSES",
+        "RECLAMAR",
+        "MONOPOLIO",
+        "COACCION"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "19",
+      "category": "cover_or_printed",
+      "file": "datos/png/19_20261226_212407.png",
+      "challenges": [
+        "sideways_270_cw",
+        "printed_lowercase_exam",
+        "wooden_desk_top",
+        "overwritten_handwriting"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 270,
+        "true_rot_deg": 270,
+        "deskew_deg": -4.5,
+        "polarity": "dark",
+        "cer": 4.2222,
+        "cer_nospace": 3.5625,
+        "raw_top1_cer": 4.2222,
+        "raw_top1_cer_nospace": 3.625,
+        "wer": 7.0,
+        "kw_recall_exact": 0.0,
+        "kw_recall_ed1": 0.0,
+        "kw_recall_glued": 0.0,
+        "line_count": 8,
+        "expected_line_count": 1,
+        "word_count": 21,
+        "expected_word_count": 3,
+        "glyph_count": 68,
+        "expected_glyph_count": 16,
+        "rejected_count": 7,
+        "confirmed_ratio": 0.3333,
+        "mean_sim": 0.8166,
+        "elapsed_ms": 15959
+      },
+      "diagnoses": [
+        "OVER_SEG_NOISE(glyphs=68/16)",
+        "BAD_WORD_SPACING"
+      ],
+      "sample_pred_lines": [
+        "055",
+        "ABC ÑII",
+        "IL",
+        "11I O"
+      ],
+      "sample_missed_kw": [
+        "NICOLAS",
+        "CARDEMIL"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "20",
+      "category": "handwritten_page",
+      "file": "datos/png/20_20261226_212413.png",
+      "challenges": [
+        "upside_down_180",
+        "severe_skew_26deg",
+        "ruled_lines",
+        "wooden_desk_corners",
+        "zero_word_spacing",
+        "touching_letters",
+        "green_checkmarks"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 180,
+        "true_rot_deg": 180,
+        "deskew_deg": -24,
+        "polarity": "dark",
+        "cer": 0.6986,
+        "cer_nospace": 0.7198,
+        "raw_top1_cer": 0.711,
+        "raw_top1_cer_nospace": 0.7284,
+        "wer": 0.9703,
+        "kw_recall_exact": 0.0833,
+        "kw_recall_ed1": 0.2222,
+        "kw_recall_glued": 0.2361,
+        "line_count": 23,
+        "expected_line_count": 13,
+        "word_count": 85,
+        "expected_word_count": 101,
+        "glyph_count": 283,
+        "expected_glyph_count": 464,
+        "rejected_count": 13,
+        "confirmed_ratio": 0.6941,
+        "mean_sim": 0.7915,
+        "elapsed_ms": 41014
+      },
+      "diagnoses": [
+        "SEVERE_SKEW(-26°)"
+      ],
+      "sample_pred_lines": [
+        "RAG",
+        "SEE LA YO",
+        "ALANA E",
+        "DIA AL TTL READ 09"
+      ],
+      "sample_missed_kw": [
+        "ACONSEJADO",
+        "POR",
+        "SENADO",
+        "AUNQUE",
+        "DECISION",
+        "RECAIA",
+        "EN",
+        "MUERTE",
+        "DE",
+        "JULIO"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "amigos",
+      "category": "real_photo",
+      "file": "bench/fixtures/amigos_photo.jpg",
+      "challenges": [
+        "sideways_90_cw",
+        "glossy_plastic_sleeve",
+        "glare_specks",
+        "thick_black_frame",
+        "red_serif_display_font",
+        "diagonal_shadow",
+        "dark_background_edges"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 90,
+        "true_rot_deg": 90,
+        "deskew_deg": 2.5,
+        "polarity": "dark",
+        "cer": 0.0,
+        "cer_nospace": 0.0,
+        "raw_top1_cer": 0.0,
+        "raw_top1_cer_nospace": 0.0,
+        "wer": 0.0,
+        "kw_recall_exact": 1.0,
+        "kw_recall_ed1": 1.0,
+        "kw_recall_glued": 1.0,
+        "line_count": 3,
+        "expected_line_count": 3,
+        "word_count": 3,
+        "expected_word_count": 3,
+        "glyph_count": 16,
+        "expected_glyph_count": 16,
+        "rejected_count": 1,
+        "confirmed_ratio": 1.0,
+        "mean_sim": 0.9404,
+        "elapsed_ms": 5375
+      },
+      "diagnoses": [
+        "GOOD"
+      ],
+      "sample_pred_lines": [
+        "MIS",
+        "MEJORES",
+        "AMIGOS"
+      ],
+      "sample_missed_kw": [],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "cartel",
+      "category": "real_photo",
+      "file": "C:/Users/nibec/.gemini/antigravity/brain/01a169bc-b498-4332-9ff1-a96a08554730/scratch/test_cartel.jpg",
+      "challenges": [
+        "light_text_dark_bg",
+        "red_border",
+        "icon_noise",
+        "small_footer_text"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 0,
+        "true_rot_deg": 0,
+        "deskew_deg": 2,
+        "polarity": "light",
+        "cer": 0.0,
+        "cer_nospace": 0.0,
+        "raw_top1_cer": 0.02,
+        "raw_top1_cer_nospace": 0.0238,
+        "wer": 0.0,
+        "kw_recall_exact": 1.0,
+        "kw_recall_ed1": 1.0,
+        "kw_recall_glued": 1.0,
+        "line_count": 5,
+        "expected_line_count": 5,
+        "word_count": 9,
+        "expected_word_count": 9,
+        "glyph_count": 42,
+        "expected_glyph_count": 42,
+        "rejected_count": 3,
+        "confirmed_ratio": 1.0,
+        "mean_sim": 0.9376,
+        "elapsed_ms": 6654
+      },
+      "diagnoses": [
+        "GOOD"
+      ],
+      "sample_pred_lines": [
+        "RECORDA",
+        "QUE NO ESTA",
+        "PERMITIDO",
+        "FUMAR EN"
+      ],
+      "sample_missed_kw": [],
+      "debug_image": "",
+      "error": null
+    }
+  ]
+}

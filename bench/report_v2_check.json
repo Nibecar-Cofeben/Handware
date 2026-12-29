@@ -1,0 +1,447 @@
+{
+  "meta": {
+    "timestamp": "2026-12-29T05:57:07.560Z",
+    "appUrl": "http://127.0.0.1:59543/",
+    "uiOpts": {
+      "thresholdC": 9,
+      "removeLines": true,
+      "polarity": "auto",
+      "topK": 4,
+      "beamWidth": 70,
+      "bigramWeight": 0.35,
+      "langMode": "auto",
+      "maxDim": 2200,
+      "autoOrient": true
+    },
+    "engineInfo": {
+      "classes": 38,
+      "esDict": 650401,
+      "enDict": 45816,
+      "minCharSim": 0.42,
+      "softmaxScale": 10.6
+    },
+    "consoleErrors": 0,
+    "suiteElapsedMs": 235993
+  },
+  "summary": {
+    "primary_handwritten_plus_real": {
+      "count": 5,
+      "orient_acc": 1.0,
+      "orient_ok_str": "5/5",
+      "mean_cer": 0.3178,
+      "mean_cer_nospace": 0.3225,
+      "mean_raw_top1_cer_nospace": 0.3379,
+      "mean_wer": 0.6194,
+      "mean_kw_exact": 0.4997,
+      "mean_kw_ed1": 0.585,
+      "mean_kw_glued": 0.585,
+      "mean_sim": 0.8536,
+      "mean_elapsed_ms": 43655.4,
+      "total_elapsed_ms": 218277
+    },
+    "all": {
+      "count": 6,
+      "orient_acc": 1.0,
+      "orient_ok_str": "6/6",
+      "mean_cer": 0.2971,
+      "mean_cer_nospace": 0.3008,
+      "mean_raw_top1_cer_nospace": 0.3328,
+      "mean_wer": 0.6273,
+      "mean_kw_exact": 0.4998,
+      "mean_kw_ed1": 0.5986,
+      "mean_kw_glued": 0.5986,
+      "mean_sim": 0.8537,
+      "mean_elapsed_ms": 37919.0,
+      "total_elapsed_ms": 227514
+    },
+    "by_category": {
+      "handwritten_page": {
+        "count": 3,
+        "orient_acc": 1.0,
+        "orient_ok_str": "3/3",
+        "mean_cer": 0.4926,
+        "mean_cer_nospace": 0.4958,
+        "mean_raw_top1_cer_nospace": 0.5135,
+        "mean_wer": 0.9213,
+        "mean_kw_exact": 0.2773,
+        "mean_kw_ed1": 0.4194,
+        "mean_kw_glued": 0.4194,
+        "mean_sim": 0.824,
+        "mean_elapsed_ms": 69647.3,
+        "total_elapsed_ms": 208942
+      },
+      "real_photo": {
+        "count": 2,
+        "orient_acc": 1.0,
+        "orient_ok_str": "2/2",
+        "mean_cer": 0.0556,
+        "mean_cer_nospace": 0.0625,
+        "mean_raw_top1_cer_nospace": 0.0744,
+        "mean_wer": 0.1666,
+        "mean_kw_exact": 0.8334,
+        "mean_kw_ed1": 0.8334,
+        "mean_kw_glued": 0.8334,
+        "mean_sim": 0.898,
+        "mean_elapsed_ms": 4667.5,
+        "total_elapsed_ms": 9335
+      },
+      "cover_or_printed": {
+        "count": 1,
+        "orient_acc": 1.0,
+        "orient_ok_str": "1/1",
+        "mean_cer": 0.1935,
+        "mean_cer_nospace": 0.1923,
+        "mean_raw_top1_cer_nospace": 0.3077,
+        "mean_wer": 0.6667,
+        "mean_kw_exact": 0.5,
+        "mean_kw_ed1": 0.6667,
+        "mean_kw_glued": 0.6667,
+        "mean_sim": 0.8542,
+        "mean_elapsed_ms": 9237.0,
+        "total_elapsed_ms": 9237
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "09",
+      "category": "cover_or_printed",
+      "file": "datos/png/09_20261226_212254.png",
+      "challenges": [
+        "sparse_cover_page",
+        "giant_heading_mixed_scale",
+        "ruled_lines",
+        "spiral_binding_left",
+        "wooden_desk_top",
+        "fingers_bottom"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 0,
+        "true_rot_deg": 0,
+        "deskew_deg": -2,
+        "polarity": "dark",
+        "cer": 0.1935,
+        "cer_nospace": 0.1923,
+        "raw_top1_cer": 0.2903,
+        "raw_top1_cer_nospace": 0.3077,
+        "wer": 0.6667,
+        "kw_recall_exact": 0.5,
+        "kw_recall_ed1": 0.6667,
+        "kw_recall_glued": 0.6667,
+        "line_count": 4,
+        "expected_line_count": 4,
+        "word_count": 7,
+        "expected_word_count": 6,
+        "glyph_count": 23,
+        "expected_glyph_count": 26,
+        "rejected_count": 0,
+        "confirmed_ratio": 0.8571,
+        "mean_sim": 0.8542,
+        "elapsed_ms": 9237
+      },
+      "diagnoses": [
+        "CLASSIFIER_OR_SPLIT_ERR"
+      ],
+      "sample_pred_lines": [
+        "HI SORA",
+        "CON",
+        "MAVIEL",
+        "DE LA TORE"
+      ],
+      "sample_missed_kw": [
+        "HISTORIA",
+        "MANUEL"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "13",
+      "category": "handwritten_page",
+      "file": "datos/png/13_20261226_212306.png",
+      "challenges": [
+        "ruled_lines",
+        "green_highlighter",
+        "fingers_bottom",
+        "wooden_desk_bottom",
+        "zero_word_spacing",
+        "touching_letters",
+        "teacher_cursive_note"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 0,
+        "true_rot_deg": 0,
+        "deskew_deg": -2.5,
+        "polarity": "dark",
+        "cer": 0.2529,
+        "cer_nospace": 0.2396,
+        "raw_top1_cer": 0.2673,
+        "raw_top1_cer_nospace": 0.255,
+        "wer": 0.8264,
+        "kw_recall_exact": 0.4737,
+        "kw_recall_ed1": 0.6053,
+        "kw_recall_glued": 0.6053,
+        "line_count": 27,
+        "expected_line_count": 25,
+        "word_count": 138,
+        "expected_word_count": 121,
+        "glyph_count": 563,
+        "expected_glyph_count": 647,
+        "rejected_count": 8,
+        "confirmed_ratio": 0.7029,
+        "mean_sim": 0.8747,
+        "elapsed_ms": 76370
+      },
+      "diagnoses": [
+        "CLASSIFIER_OR_SPLIT_ERR"
+      ],
+      "sample_pred_lines": [
+        "LOS GDE TE SE",
+        "UN CIO ARP SI A D MINI ST ADORE TC",
+        "CUANDO EMPEZARON A AP",
+        "ESTADOS TERRI TARA ESA PORQUE"
+      ],
+      "sample_missed_kw": [
+        "GOBERNANTES",
+        "NECESITAR",
+        "FUNCIONARIOS",
+        "ADMINISTRADORES",
+        "APARECER",
+        "TERRITORIALES",
+        "HABITANTES",
+        "DISTANCIA",
+        "CIUDADES",
+        "NO"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "16",
+      "category": "handwritten_page",
+      "file": "datos/png/16_20261226_212329.png",
+      "challenges": [
+        "sideways_270_cw",
+        "severe_skew_18deg",
+        "curled_page",
+        "spiral_binding_right",
+        "neighbor_page_visible",
+        "green_highlighter",
+        "ruled_lines",
+        "left_edge_clipped"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 270,
+        "true_rot_deg": 270,
+        "deskew_deg": 15,
+        "polarity": "dark",
+        "cer": 0.53,
+        "cer_nospace": 0.528,
+        "raw_top1_cer": 0.5439,
+        "raw_top1_cer_nospace": 0.5485,
+        "wer": 0.9474,
+        "kw_recall_exact": 0.2333,
+        "kw_recall_ed1": 0.4167,
+        "kw_recall_glued": 0.4167,
+        "line_count": 32,
+        "expected_line_count": 24,
+        "word_count": 110,
+        "expected_word_count": 114,
+        "glyph_count": 388,
+        "expected_glyph_count": 536,
+        "rejected_count": 11,
+        "confirmed_ratio": 0.6455,
+        "mean_sim": 0.8004,
+        "elapsed_ms": 66602
+      },
+      "diagnoses": [
+        "SEVERE_SKEW(18°)"
+      ],
+      "sample_pred_lines": [
+        "T IF D",
+        "VA SOUL",
+        "A ERIA EL",
+        "LI"
+      ],
+      "sample_missed_kw": [
+        "SACERDOTE",
+        "EN",
+        "LAS",
+        "SOCIEDADES",
+        "FIGURA",
+        "PODIA",
+        "HABLAR",
+        "CON",
+        "DIOSES",
+        "RECLAMAR"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "20",
+      "category": "handwritten_page",
+      "file": "datos/png/20_20261226_212413.png",
+      "challenges": [
+        "upside_down_180",
+        "severe_skew_26deg",
+        "ruled_lines",
+        "wooden_desk_corners",
+        "zero_word_spacing",
+        "touching_letters",
+        "green_checkmarks"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 180,
+        "true_rot_deg": 180,
+        "deskew_deg": -24,
+        "polarity": "dark",
+        "cer": 0.695,
+        "cer_nospace": 0.7198,
+        "raw_top1_cer": 0.7057,
+        "raw_top1_cer_nospace": 0.7371,
+        "wer": 0.9901,
+        "kw_recall_exact": 0.125,
+        "kw_recall_ed1": 0.2361,
+        "kw_recall_glued": 0.2361,
+        "line_count": 25,
+        "expected_line_count": 13,
+        "word_count": 92,
+        "expected_word_count": 101,
+        "glyph_count": 317,
+        "expected_glyph_count": 464,
+        "rejected_count": 16,
+        "confirmed_ratio": 0.6413,
+        "mean_sim": 0.7968,
+        "elapsed_ms": 65970
+      },
+      "diagnoses": [
+        "SEVERE_SKEW(-26°)"
+      ],
+      "sample_pred_lines": [
+        "ADA IT",
+        "Y SEE LA YO",
+        "ALA ANAHOI O",
+        "DLAALUKTTLI"
+      ],
+      "sample_missed_kw": [
+        "ACONSEJADO",
+        "SENADO",
+        "AUNQUE",
+        "DIA",
+        "DECISION",
+        "RECAIA",
+        "EN",
+        "MUERTE",
+        "DE",
+        "JULIO"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "amigos",
+      "category": "real_photo",
+      "file": "bench/fixtures/amigos_photo.jpg",
+      "challenges": [
+        "sideways_90_cw",
+        "glossy_plastic_sleeve",
+        "glare_specks",
+        "thick_black_frame",
+        "red_serif_display_font",
+        "diagonal_shadow",
+        "dark_background_edges"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 90,
+        "true_rot_deg": 90,
+        "deskew_deg": 2.5,
+        "polarity": "dark",
+        "cer": 0.1111,
+        "cer_nospace": 0.125,
+        "raw_top1_cer": 0.1111,
+        "raw_top1_cer_nospace": 0.125,
+        "wer": 0.3333,
+        "kw_recall_exact": 0.6667,
+        "kw_recall_ed1": 0.6667,
+        "kw_recall_glued": 0.6667,
+        "line_count": 3,
+        "expected_line_count": 3,
+        "word_count": 3,
+        "expected_word_count": 3,
+        "glyph_count": 17,
+        "expected_glyph_count": 16,
+        "rejected_count": 1,
+        "confirmed_ratio": 0.6667,
+        "mean_sim": 0.8585,
+        "elapsed_ms": 4092
+      },
+      "diagnoses": [
+        "GOOD"
+      ],
+      "sample_pred_lines": [
+        "DIIS",
+        "MEJORES",
+        "AMIGOS"
+      ],
+      "sample_missed_kw": [
+        "MIS"
+      ],
+      "debug_image": "",
+      "error": null
+    },
+    {
+      "id": "cartel",
+      "category": "real_photo",
+      "file": "C:/Users/nibec/.gemini/antigravity/brain/01a169bc-b498-4332-9ff1-a96a08554730/scratch/test_cartel.jpg",
+      "challenges": [
+        "light_text_dark_bg",
+        "red_border",
+        "icon_noise",
+        "small_footer_text"
+      ],
+      "metrics": {
+        "orient_ok": true,
+        "pred_rot_deg": 0,
+        "true_rot_deg": 0,
+        "deskew_deg": 2,
+        "polarity": "light",
+        "cer": 0.0,
+        "cer_nospace": 0.0,
+        "raw_top1_cer": 0.02,
+        "raw_top1_cer_nospace": 0.0238,
+        "wer": 0.0,
+        "kw_recall_exact": 1.0,
+        "kw_recall_ed1": 1.0,
+        "kw_recall_glued": 1.0,
+        "line_count": 5,
+        "expected_line_count": 5,
+        "word_count": 9,
+        "expected_word_count": 9,
+        "glyph_count": 42,
+        "expected_glyph_count": 42,
+        "rejected_count": 6,
+        "confirmed_ratio": 1.0,
+        "mean_sim": 0.9374,
+        "elapsed_ms": 5243
+      },
+      "diagnoses": [
+        "GOOD"
+      ],
+      "sample_pred_lines": [
+        "RECORDA",
+        "QUE NO ESTA",
+        "PERMITIDO",
+        "FUMAR EN"
+      ],
+      "sample_missed_kw": [],
+      "debug_image": "",
+      "error": null
+    }
+  ]
+}

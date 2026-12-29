@@ -1,4 +1,4 @@
-const CACHE_NAME = "handware-offline-v9";
+const CACHE_NAME = "handware-offline-v10";
 
 const APP_SHELL = [
   "./",
@@ -6,14 +6,19 @@ const APP_SHELL = [
   "./styles.css",
   "./app.js",
   "./engine.js",
+  "./pipeline/orient.js",
+  "./pipeline/regions.js",
+  "./pipeline/splitter.js",
   "./manifest.json",
   "./icon.svg",
 ];
 
 const HEAVY_ASSETS = [
-  "./modelo/detector.onnx?v=9",
-  "./modelo/handware.onnx?v=9",
-  "./modelo/prototypes.json?v=9",
+  "./modelo/orient.onnx?v=10",
+  "./modelo/region_selector.onnx?v=10",
+  "./modelo/letter_splitter.onnx?v=10",
+  "./modelo/handware.onnx?v=10",
+  "./modelo/prototypes.json?v=10",
   "./datos/bigrams.json",
   "./datos/freq.json",
   "./datos/es.txt",

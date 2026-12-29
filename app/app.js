@@ -49,8 +49,14 @@
   const inspectorList = document.getElementById("inspectorList");
   const btnAddInspectorSigla = document.getElementById("btnAddInspectorSigla");
 
-  // Process inspector refs
+  // Process inspector refs (5 etapas v2)
   const pipelineStats = document.getElementById("pipelineStats");
+  const procStage1Badge = document.getElementById("procStage1Badge");
+  const procStage1 = document.getElementById("procStage1");
+  const procStage2Meta = document.getElementById("procStage2Meta");
+  const procStage2Img = document.getElementById("procStage2Img");
+  const procStage3Meta = document.getElementById("procStage3Meta");
+  const procStage3Img = document.getElementById("procStage3Img");
   const procWordBadge = document.getElementById("procWordBadge");
   const procWordPicker = document.getElementById("procWordPicker");
   const procGlyphTitle = document.getElementById("procGlyphTitle");
@@ -447,6 +453,12 @@
 
   function renderProcessPanel() {
     pipelineStats.innerHTML = "";
+    if (procStage1) procStage1.innerHTML = "";
+    if (procStage1Badge) { procStage1Badge.textContent = "—"; procStage1Badge.classList.remove("is-raw"); }
+    if (procStage2Meta) procStage2Meta.textContent = "—";
+    if (procStage2Img) { procStage2Img.removeAttribute("src"); procStage2Img.classList.add("hidden"); }
+    if (procStage3Meta) procStage3Meta.textContent = "—";
+    if (procStage3Img) { procStage3Img.removeAttribute("src"); procStage3Img.classList.add("hidden"); }
     procWordPicker.innerHTML = "";
     procGlyphs.innerHTML = "";
     procHyps.innerHTML = "";
@@ -456,27 +468,100 @@
     if (!photoResult) return;
 
     const r = photoResult;
-    const gsz = r.glyphSize || engine.glyphSize || 64;
+    const pt = r.pipelineTrace || {};
+    const s1 = pt.stage1 || null;
+    const s2 = pt.stage2 || null;
+    const s3 = pt.stage3 || null;
+    const s4 = pt.stage4 || null;
+    const s5 = pt.stage5 || null;
+    const gsz = r.glyphSize || engine.glyphSize || 96;
     if (procGlyphTitle) {
-      procGlyphTitle.textContent = `1. Recortes ${gsz}×${gsz} y distancias vectoriales (ONNX)`;
+      procGlyphTitle.innerHTML = `4. Recortes ${gsz}×${gsz} y distancias vectoriales <span class="mono-val">(handware.onnx)</span>`;
     }
+    const isV2 = pt.version === "v2";
     const stats = [
-      ["Motor", r.detectorUsed ? `2 modelos · ${gsz}px` : `Clásico · ${gsz}px`],
+      ["Pipeline", isV2 ? `v2 · 5 etapas · ${gsz}px` : `Híbrido · ${gsz}px`],
       ["Resolución", `${r.workW || 0}×${r.workH || 0}`],
       ["Idioma", selLang.value === "auto" ? `Auto → ${formatLangLabel(r.detectedLang)}` : formatLangLabel(r.detectedLang)],
-      ["Orientación", r.autoRotCw ? `Auto +${r.autoRotCw * 90}°` : "0°"],
+      ["Orientación", r.autoRotCw ? `+${r.autoRotCw * 90}°` : "0°"],
       ["Deskew", `${(r.deskewDeg || 0).toFixed(1)}°`],
-      ["Polaridad", r.polarityUsed === "light" ? "Claro/oscuro" : "Oscuro/claro"],
+      ["Regiones E2", s2 ? String(s2.regionCount) : "—"],
       ["Letras", String(r.glyphCount)],
       ["Palabras", String(r.words.length)],
-      ["Ruido rechazado", String(r.rejectedCount || 0)],
-      ["Tiempo", `${r.elapsedMs} ms`],
+      ["Ruido", String(r.rejectedCount || 0)],
+      ["Total", `${r.elapsedMs} ms`],
     ];
+    if (s1 || s2 || s3 || s4) {
+      const br = [];
+      if (s1) br.push(`E1 ${s1.elapsedMs}ms`);
+      if (s2) br.push(`E2 ${s2.elapsedMs}ms`);
+      if (s3) br.push(`E3 ${s3.elapsedMs}ms`);
+      if (s4 && s4.elapsedMs) br.push(`E4 ${s4.elapsedMs}ms`);
+      if (s5 && s5.elapsedMs) br.push(`E5 ${s5.elapsedMs}ms`);
+      if (br.length) stats.push(["Etapas", br.join(" · ")]);
+    }
     for (const [k, v] of stats) {
       const chip = document.createElement("div");
       chip.className = "pipe-chip";
       chip.innerHTML = `<strong>${k}:</strong>${v}`;
       pipelineStats.appendChild(chip);
+    }
+
+    // Etapa 1: Orientación (orient.onnx)
+    if (procStage1 && procStage1Badge) {
+      if (s1) {
+        const bestDeg = (s1.autoRotCw || 0) * 90;
+        procStage1Badge.textContent = s1.usedNeural
+          ? `${bestDeg}° · deskew ${(s1.deskewDeg || 0).toFixed(1)}° · ${Math.round((s1.confidence || 0) * 100)}%`
+          : `${bestDeg}° · fallback Radon`;
+        const probs = Array.isArray(s1.probs) && s1.probs.length === 4 ? s1.probs : [0, 0, 0, 0];
+        const bars = probs
+          .map((p, i) => {
+            const pct = Math.max(0, Math.min(100, p * 100));
+            return `
+              <div class="orient-bar-row${i === (s1.autoRotCw || 0) ? " is-best" : ""}">
+                <span>${i * 90}°</span>
+                <span class="orient-bar-track"><span class="orient-bar-fill" style="width:${pct.toFixed(0)}%"></span></span>
+                <span>${pct.toFixed(0)}%</span>
+              </div>`;
+          })
+          .join("");
+        procStage1.innerHTML = `
+          <div class="orient-bars">${bars}</div>
+          <div class="stage-meta"><span>Tiempo: ${s1.elapsedMs} ms</span><span>Deskew fino (Radon ±29°): ${(s1.deskewDeg || 0).toFixed(1)}°</span></div>
+        `;
+      } else {
+        procStage1Badge.textContent = "Omitida (zona manual / off)";
+        procStage1Badge.classList.add("is-raw");
+        procStage1.innerHTML = `<div class="stage-meta">No se ejecutó auto-orientación en esta lectura.</div>`;
+      }
+    }
+
+    // Etapa 2: Selector de regiones (region_selector.onnx)
+    if (procStage2Meta && procStage2Img) {
+      if (s2) {
+        procStage2Meta.textContent = `${s2.regionCount} regiones · ${s2.discardedPct}% fondo descartado · ${s2.darkCount} osc / ${s2.lightCount} cl · ${s2.elapsedMs} ms`;
+        if (s2.overlayDataUrl) {
+          procStage2Img.src = s2.overlayDataUrl;
+          procStage2Img.classList.remove("hidden");
+        }
+      } else {
+        procStage2Meta.textContent = "No disponible en esta lectura";
+      }
+    }
+
+    // Etapa 3: Divisor de letras y espacios (letter_splitter.onnx)
+    if (procStage3Meta && procStage3Img) {
+      if (s3) {
+        const splitTxt = s3.splitCount ? ` · ${s3.splitCount} cortes por valle` : "";
+        procStage3Meta.textContent = `${s3.sheetCount} hojas · ${s3.stripCount} renglones · ${s3.charCount} glifos${splitTxt} · ${s3.elapsedMs} ms`;
+        if (s3.previewDataUrl) {
+          procStage3Img.src = s3.previewDataUrl;
+          procStage3Img.classList.remove("hidden");
+        }
+      } else {
+        procStage3Meta.textContent = "No disponible en esta lectura";
+      }
     }
 
     if (r.binaryDataUrl) procBinaryImg.src = r.binaryDataUrl;
